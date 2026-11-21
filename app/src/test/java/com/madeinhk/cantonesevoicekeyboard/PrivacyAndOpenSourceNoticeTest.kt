@@ -58,5 +58,25 @@ class PrivacyAndOpenSourceNoticeTest {
             "Production main manifest must not include debug LAN networkSecurityConfig",
             mainManifest.contains("networkSecurityConfig"),
         )
+        assertFalse(
+            "Production main manifest must not request INTERNET permission",
+            mainManifest.contains("android.permission.INTERNET"),
+        )
+    }
+
+    @Test
+    fun internalOverlayEnablesLanTelemetryWhileReleaseBuildConfigDisablesIt() {
+        val internalManifest = File(projectRoot(), "app/src/internal/AndroidManifest.xml").readText()
+        assertTrue(internalManifest.contains("android.permission.INTERNET"))
+        assertTrue(internalManifest.contains("@xml/network_security_config"))
+
+        val internalNetConfig = File(projectRoot(), "app/src/internal/res/xml/network_security_config.xml").readText()
+        assertTrue(internalNetConfig.contains("192.168.1.243"))
+        assertTrue(internalNetConfig.contains("Tonys-Mac-mini-2.local"))
+
+        when (BuildConfig.BUILD_TYPE) {
+            "release" -> assertFalse("Public release build must have INTERNAL_TRACK = false", BuildConfig.INTERNAL_TRACK)
+            "internal" -> assertTrue("Internal build must have INTERNAL_TRACK = true", BuildConfig.INTERNAL_TRACK)
+        }
     }
 }

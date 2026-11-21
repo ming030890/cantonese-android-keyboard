@@ -34,7 +34,7 @@ android {
         applicationId = "com.madeinhk.cantonesevoicekeyboard"
         minSdk = 32
         targetSdk = 36
-        versionCode = 87
+        versionCode = 88
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -61,13 +61,21 @@ android {
     }
 
     buildTypes {
-        val internalTrack = providers.gradleProperty("internalTrack").orElse("false").get().toBoolean()
         release {
             buildConfigField("boolean", "INTERNAL_TOOLS", "false")
-            buildConfigField("boolean", "INTERNAL_TRACK", internalTrack.toString())
+            buildConfigField("boolean", "INTERNAL_TRACK", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "native-lm-rules.pro")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+        create("internal") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "INTERNAL_TOOLS", "false")
+            buildConfigField("boolean", "INTERNAL_TRACK", "true")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -140,6 +148,12 @@ androidComponents {
     }
 
     beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+        (variantBuilder as com.android.build.api.variant.HasHostTestsBuilder)
+            .hostTests
+            .getValue(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE)
+            .enable = true
+    }
+    beforeVariants(selector().withBuildType("internal")) { variantBuilder ->
         (variantBuilder as com.android.build.api.variant.HasHostTestsBuilder)
             .hostTests
             .getValue(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE)

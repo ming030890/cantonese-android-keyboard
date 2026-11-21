@@ -482,4 +482,66 @@ class EnglishSwipeScenarioTest {
             runCurrent()
         }
     }
+
+    @Test
+    fun switchingBetweenTypingAndSwipeInsertsSpacesAcrossLayouts() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val registry = buildAlphaNumRegistry(404f, 57f, 2.75f)
+        val centers = checkNotNull(registry.englishSwipeGeometry()).centersPx
+        val fakeEngine = object : EnglishCandidateEngine {
+            override fun predict(word: String, centers: FloatArray, points: FloatArray, left: String, right: String) =
+                EnglishPrediction(candidates = listOf(EnglishCandidate(word, -1.0, 0.0, 0, 0)), known = true)
+
+            override fun swipe(left: String, centers: FloatArray, points: FloatArray, shiftMode: Int): List<EnglishCandidate> =
+                listOf(
+                    EnglishCandidate(if (left.isEmpty()) "Hello" else "world", -1.0, 0.0, 0, 0),
+                    EnglishCandidate(if (left.isEmpty()) "Help" else "would", -1.5, 0.0, 0, 0),
+                )
+        }
+
+        // 1. Quick layout: swipe -> tap-type -> swipe -> punctuation
+        KeyboardScenario(
+            initialText = "",
+            initialMode = KeyboardInputMode.Quick,
+            clipboardText = null,
+            englishEngine = fakeEngine,
+            scope = CoroutineScope(SupervisorJob() + dispatcher),
+            englishDispatcher = dispatcher,
+            lookupDispatcher = dispatcher,
+        ).use { s ->
+            s.start()
+            s.swipe(centers, buildWordTrajectory(centers, "hello")); runCurrent()
+            assertEquals("Hello", s.editor.text)
+            s.type("test"); runCurrent()
+            assertEquals("Quick swipe -> type must insert space", "Hello test", s.editor.text + s.editor.composing)
+            s.swipe(centers, buildWordTrajectory(centers, "world")); runCurrent()
+            assertEquals("Quick type -> swipe must insert space", "Hello test world", s.editor.text)
+            s.press(KeyboardKeyKind.Text, "."); runCurrent()
+            assertEquals("Swipe -> punctuation must not insert space", "Hello test world.", s.editor.text)
+        }
+        runCurrent()
+
+        // 2. English layout: swipe -> select alternative candidate -> tap-type -> swipe -> space
+        KeyboardScenario(
+            initialText = "",
+            initialMode = KeyboardInputMode.AlphaNum,
+            clipboardText = null,
+            englishEngine = fakeEngine,
+            scope = CoroutineScope(SupervisorJob() + dispatcher),
+            englishDispatcher = dispatcher,
+            lookupDispatcher = dispatcher,
+        ).use { s ->
+            s.start()
+            s.swipe(centers, buildWordTrajectory(centers, "hello")); runCurrent()
+            s.controller.selectCandidate("Help"); runCurrent()
+            assertEquals("Help", s.editor.text)
+            s.type("me"); runCurrent()
+            assertEquals("English swipe-candidate -> type must insert space", "Help me", s.editor.text + s.editor.composing)
+            s.swipe(centers, buildWordTrajectory(centers, "world")); runCurrent()
+            assertEquals("English type -> swipe must insert space", "Help me world", s.editor.text)
+            s.press(KeyboardKeyKind.Space); runCurrent()
+            assertEquals("Swipe -> space must insert exactly one space", "Help me world ", s.editor.text)
+        }
+        runCurrent()
+    }
 }

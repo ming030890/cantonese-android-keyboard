@@ -9,6 +9,12 @@ candidate native libraries/probes and frozen inputs; keep evaluation examples
 out of training. Follow the primary improvement and regression gates in that
 document, pass required checks, and report latency tradeoffs.
 
+## Modeling discipline (Bitter Lesson)
+
+- **No hardcoded rules or special-case word lists** in autocorrect, ranking, swipe, handwriting, or ASR inference (no `if typed == "..."`, no hand-written cue-word lists, no ad-hoc character-pair exceptions).
+- **No hand-picked magic constants or thresholds.** Every weight, penalty, prior, and threshold must be learned/fitted from data and validated on frozen evaluation suites.
+- When fixing a failure class, add a proper **model feature** or fix the underlying **probabilistic computation** (e.g., conditioning `log P(w2 | left, w1)` in the LM) and fit parameters from data.
+
 ## Repository scope
 
 This repository contains the Android IME and its packaging/deployment flow. The native ASR implementation is maintained in the sibling repository:

@@ -2,25 +2,28 @@
 """
 Deterministic Data Sanitizer & Filter for User Autocorrect Episodes.
 
-Applies 6 filters to transform noisy raw keyboard episodes into verified,
-high-precision training pairs:
+Applies strict, zero-leak filters to transform noisy raw keyboard episodes into
+verified, high-precision training pairs:
   1. Partial-Word Prefix Reconstruction: merges trailing word fragments in `left`
      (e.g. left='Can y', typed='oi', target='ou' -> left='Can ', typed='yoi', target='you').
   2. Chained-Edit & Future-Context Lookahead Recovery: checks subsequent episodes'
      `left` context to verify the final word that actually remained in the text
      (recovering e.g. jcon->ocon->icon, weakwar->weakesr->weakest, thasw->thwse->these,
-     ken->mem->men).
+     ken->mem->men). Rejects repairs that were subsequently overwritten.
   3. Punctuation-Undo Reclassification: when `typed != auto_committed` and the user
      undid only the trailing space to add punctuation so `target == auto_committed`
      (e.g. dridau -> Friday.), reclassifies as `accepted_correction`.
   4. Mind-Change / Rephrasing Rejection: drops pairs where the user changed their
-     mind or inserted a word before the original word (e.g. 'asian' -> 'east Asian',
-     or clearing the field 'no' -> 'o').
-  5. Target Lexicon & Plausibility Gate: requires `target` for repairs to be a known
-     English word or user-attested term (asr, gplay, viet, tbf, deeplink, github)
-     and within plausible typo/prefix distance of `typed`.
-  6. Unchallenged-Keep Verification: filters out unfixed typos (e.g. 'midrl', 'ww',
-     'stre') from `unchallenged_keep` using dictionary + future-context checks.
+     mind, inserted a word before the original word (e.g. 'asian' -> 'east Asian'),
+     or made non-adjacent multi-character rewrites on short words (e.g. 'nad' -> 'Has').
+  5. Strict Verified Target Lexicon Gate (NO self-attestation): requires repair and
+     confirmation targets to be in the verified English dictionary/canonical LM
+     vocabulary (`english_valid_words.txt` | `priors.tsv`, excluding noisy web
+     lexicons and self-attested typos). Rejects non-SCOWL all-caps acronyms (e.g.
+     'tr' -> 'MTR') and un-apostrophized bare contraction typos (e.g. 'wokt' -> 'wont').
+  6. Unchallenged-Keep Verification: drops unfixed unknown typos (e.g. 'midrl',
+     'ww', 'stre', 'dotn', 'losting', 'ahes') from `unchallenged_keep` rather than
+     guessing ambiguous targets.
 """
 
 from __future__ import annotations
@@ -40,69 +43,130 @@ DEFAULT_CLEAN_FILE = APP_ROOT / "data" / "user_autocorrect" / "episodes_clean.js
 DEFAULT_REJECTED_FILE = APP_ROOT / "data" / "user_autocorrect" / "episodes_rejected.jsonl"
 CNG_SRC = REPO_ROOT / "QwenASR" / "crates" / "cantonese-ngram" / "src"
 WORDS_TSV = CNG_SRC / "english_valid_words.txt"
-LEXICON_TSV = CNG_SRC / "english_channel_data" / "lexicon.tsv"
 PRIORS_TSV = CNG_SRC / "english_channel_data" / "priors.tsv"
+
+_QWERTY_ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+
+# Bare (apostrophe-omitted) forms of common contractions. When a user repairs a
+# typo to e.g. 'wont' instead of "won't", treat it as an un-canonicalized target
+# rather than training the model to emit 'wont'.
+BARE_CONTRACTION_FORMS = {
+    "dont",
+    "wont",
+    "cant",
+    "didnt",
+    "doesnt",
+    "isnt",
+    "arent",
+    "wasnt",
+    "werent",
+    "havent",
+    "hasnt",
+    "hadnt",
+    "wouldnt",
+    "couldnt",
+    "shouldnt",
+}
+
+# Standard English 2-letter words & common tech/locale abbreviations.
+# Obscure 2-letter SCOWL abbreviations (e.g. 'ir', 'ut', 'ww', 'th', 'ro', 'hr',
+# 'od', 've', 'mj') left unchallenged in `unchallenged_keep` are overwhelmingly
+# unfixed typos and must NOT be fed as clean negative (y=0) training examples.
+COMMON_TWO_LETTER_WORDS = {
+    "am", "an", "as", "at", "be", "by", "do", "go", "he", "hi",
+    "if", "in", "is", "it", "me", "my", "no", "of", "ok", "on",
+    "or", "so", "to", "up", "us", "we",
+    "ah", "eh", "ha", "oh", "uh", "um",
+    "ad", "ex", "id", "ox", "tv", "pc", "uk", "hk",
+    "ai", "ui", "ux", "gp", "pr", "db", "pm", "vs",
+}
+
+STANDARD_CONTRACTIONS = {
+    "a",
+    "i",
+    "don't",
+    "won't",
+    "can't",
+    "didn't",
+    "doesn't",
+    "isn't",
+    "aren't",
+    "wasn't",
+    "weren't",
+    "haven't",
+    "hasn't",
+    "hadn't",
+    "wouldn't",
+    "couldn't",
+    "shouldn't",
+    "i'm",
+    "i've",
+    "i'll",
+    "i'd",
+    "you're",
+    "you've",
+    "you'll",
+    "we're",
+    "we've",
+    "they're",
+    "it's",
+    "that's",
+    "there's",
+    "what's",
+    "who's",
+    "let's",
+}
+
+
+def _qwerty_pos(c: str) -> tuple[int, int] | None:
+    for r, row in enumerate(_QWERTY_ROWS):
+        idx = row.find(c)
+        if idx != -1:
+            return (r, idx)
+    return None
+
+
+def qwerty_adjacent(a: str, b: str) -> bool:
+    a, b = a.lower(), b.lower()
+    if a == b:
+        return False
+    pa, pb = _qwerty_pos(a), _qwerty_pos(b)
+    return bool(pa and pb and abs(pa[0] - pb[0]) <= 1 and abs(pa[1] - pb[1]) <= 1)
+
+
+def load_vocabularies() -> tuple[set[str], set[str], set[str]]:
+    """
+    Returns (verified_vocab, scowl_words, cng_spellings):
+      - scowl_words: curated SCOWL English dictionary (`english_valid_words.txt`) + contractions.
+      - cng_spellings: the ~34,293 canonical spellings in `priors.tsv` (`model.cng`
+        `english_word_ids`) that the on-device candidate generator can produce.
+      - verified_vocab: union of `scowl_words` and `cng_spellings` (deliberately excludes
+        the noisy 170k `lexicon.tsv` web crawl).
+    """
+    scowl_words: set[str] = set()
+    cng_spellings: set[str] = set()
+    if WORDS_TSV.exists():
+        for line in WORDS_TSV.read_text(encoding="utf-8").splitlines():
+            w = line.strip().lower().replace("’", "'")
+            if len(w) > 1 or w in {"a", "i"}:
+                scowl_words.add(w)
+    if PRIORS_TSV.exists():
+        for line in PRIORS_TSV.read_text(encoding="utf-8").splitlines():
+            parts = line.strip().split("\t")
+            if parts and parts[0]:
+                w = parts[0].lower().replace("’", "'")
+                if len(w) > 1 or w in {"a", "i"}:
+                    cng_spellings.add(w)
+    scowl_words.update(STANDARD_CONTRACTIONS)
+    cng_spellings.update(STANDARD_CONTRACTIONS)
+    verified_vocab = scowl_words | cng_spellings
+    return verified_vocab, scowl_words, cng_spellings
 
 
 def load_known_words() -> tuple[set[str], set[str]]:
-    """
-    Returns (valid_vocab, cng_spellings):
-      - valid_vocab: union of all bundled lexicons (`english_valid_words.txt`,
-        `lexicon.tsv`, `priors.tsv`) for general English validity.
-      - cng_spellings: the 34,293 canonical spellings in `priors.tsv` (`model.cng`
-        `english_word_ids`) that the on-device candidate generator can actually produce.
-    """
-    words: set[str] = set()
-    cng_spellings: set[str] = set()
-    for path in (WORDS_TSV, LEXICON_TSV, PRIORS_TSV):
-        if path.exists():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                parts = line.strip().split("\t")
-                if parts and parts[0]:
-                    w = parts[0].lower().replace("’", "'")
-                    if len(w) > 1 or w in {"a", "i"}:
-                        words.add(w)
-                        if path == PRIORS_TSV:
-                            cng_spellings.add(w)
-    # Common contractions & single-letter words ([byte:61]='a', [byte:69]='i' in model.cng)
-    contractions = {
-        "a",
-        "i",
-        "don't",
-        "won't",
-        "can't",
-        "didn't",
-        "doesn't",
-        "isn't",
-        "aren't",
-        "wasn't",
-        "weren't",
-        "haven't",
-        "hasn't",
-        "hadn't",
-        "wouldn't",
-        "couldn't",
-        "shouldn't",
-        "i'm",
-        "i've",
-        "i'll",
-        "i'd",
-        "you're",
-        "you've",
-        "you'll",
-        "we're",
-        "we've",
-        "they're",
-        "it's",
-        "that's",
-        "there's",
-        "what's",
-        "who's",
-        "let's",
-    }
-    words.update(contractions)
-    cng_spellings.update(contractions)
-    return words, cng_spellings
+    """Backward-compatible wrapper returning (verified_vocab, cng_spellings)."""
+    verified_vocab, _, cng_spellings = load_vocabularies()
+    return verified_vocab, cng_spellings
 
 
 def osa_distance(a: str, b: str) -> int:
@@ -131,23 +195,50 @@ def osa_distance(a: str, b: str) -> int:
     return dp[n][m]
 
 
-def is_plausible_typo_or_prefix(typed: str, target: str) -> bool:
+def is_plausible_typo_or_prefix(
+    typed: str,
+    target: str,
+    signal: str = "",
+) -> bool:
     a = typed.lower().replace("’", "'")
     b = target.lower().replace("’", "'")
     if not a or not b or a == b:
         return False
-    # Prefix completion (e.g. 'recommendatio' -> 'recommendation', 'origi' -> 'original')
+
+    is_selection = signal in {"candidate_selected", "backspace_then_select"}
+
+    # Clean prefix completion (e.g. 'recommendatio' -> 'recommendation', 'origi' -> 'original')
     if b.startswith(a) and 1 <= len(b) - len(a) <= 7:
-        return True
-    # Noisy prefix completion (e.g. 'sugveatio' -> 'suggestion', 'untetestin' -> 'interesting', 'ibdependenyl' -> 'independently')
+        if len(a) >= 3 or (is_selection and len(a) >= 2):
+            return True
+
+    # Noisy prefix completion (e.g. 'sugveatio' -> 'suggestion', 'ibdependenyl' -> 'independently')
     if len(b) >= 6 and len(a) >= 5 and len(b) >= len(a):
         prefix_b = b[: len(a)]
-        if osa_distance(a, prefix_b) <= 3:
+        max_prefix_edits = 3 if (is_selection and len(a) >= 7) else 2
+        if osa_distance(a, prefix_b) <= max_prefix_edits:
             return True
+
     if abs(len(a) - len(b)) > 3:
         return False
-    max_edits = 1 if min(len(a), len(b)) <= 2 else (2 if min(len(a), len(b)) <= 5 else 3)
-    return osa_distance(a, b) <= max_edits
+
+    d = osa_distance(a, b)
+    min_len = min(len(a), len(b))
+    if min_len <= 2:
+        return d <= 1
+    if min_len == 3:
+        if d <= 1:
+            return True
+        # For 3-letter words at edit distance 2, require equal length and
+        # strictly QWERTY-adjacent substitutions (keeps aoo->app, doe->for,
+        # owr->per, odd->off, snf->and, amf->and; rejects mind-change nad->Has).
+        if d == 2 and len(a) == len(b) == 3:
+            diffs = [(ca, cb) for ca, cb in zip(a, b) if ca != cb]
+            return len(diffs) == 2 and all(qwerty_adjacent(ca, cb) for ca, cb in diffs)
+        return False
+    if min_len <= 5:
+        return d <= 2
+    return d <= 3
 
 
 def split_trailing_word_prefix(left: str) -> tuple[str, str]:
@@ -225,47 +316,44 @@ def extract_bounded_left(left: str) -> str:
     return left[last_boundary:].lstrip(" \t")
 
 
+def _is_valid_ascii_word(word: str) -> bool:
+    w = word.replace("’", "'")
+    if not w:
+        return False
+    if len(w) == 1:
+        return w.lower() in {"a", "i"}
+    return bool(re.fullmatch(r"[A-Za-z]+(?:'[A-Za-z]+)?", w))
+
+
+def _is_verified_repair_target(
+    target: str,
+    typed: str,
+    verified_vocab: set[str],
+    scowl_words: set[str],
+) -> tuple[bool, str | None]:
+    norm_t = target.lower().replace("’", "'")
+    norm_typed = typed.lower().replace("’", "'")
+    if not _is_valid_ascii_word(target):
+        return False, f"target_non_ascii_word:{target}"
+    if norm_t not in verified_vocab:
+        return False, f"target_not_in_vocab:{target}"
+    if target.isupper() and len(target) >= 2 and norm_t not in scowl_words:
+        return False, f"target_non_scowl_acronym:{target}"
+    if norm_t in BARE_CONTRACTION_FORMS and norm_typed != norm_t:
+        return False, f"target_bare_contraction_typo:{target}"
+    return True, None
+
+
 def filter_episodes(
     episodes: list[dict[str, Any]],
     known_words: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    default_verified, scowl_words, cng_spellings = load_vocabularies()
     if known_words is None:
-        known_words, cng_spellings = load_known_words()
+        verified_vocab = default_verified
     else:
-        _, cng_spellings = load_known_words()
-
-    # Pass 0: Automatically mine self-attested literal words (no hardcoded whitelist):
-    # any word where the user explicitly triggered `undo_keep_literal` or repaired to `target`
-    # AND left `target` intact in subsequent `left` context.
-    attested_literals: set[str] = set()
-    for i, ep in enumerate(episodes):
-        sig0 = str(ep.get("signal", ""))
-        if sig0 in {
-            "undo_keep_literal",
-            "candidate_keep_literal",
-            "backspace_retype_repair",
-            "undo_then_edit",
-            "candidate_selected",
-        }:
-            t = str(ep.get("target", "")).lower().replace("’", "'")
-            if len(t) < 2 and t not in {"a", "i"}:
-                continue
-            base_left, pfx = split_trailing_word_prefix(str(ep.get("left", "")))
-            full_t = pfx.lower() + t
-            final_w = recover_final_word_from_future_left(
-                base_left,
-                str(ep.get("typed", "")),
-                full_t,
-                str(ep.get("auto_committed", "")),
-                episodes[i + 1 : i + 8],
-            )
-            if final_w and final_w.lower().replace("’", "'") == full_t:
-                if sig0 in {"undo_keep_literal", "candidate_keep_literal"} or is_plausible_typo_or_prefix(
-                    pfx + str(ep.get("typed", "")), full_t
-                ):
-                    attested_literals.add(full_t)
-
-    valid_vocab = known_words | attested_literals
+        verified_vocab = {w.lower().replace("’", "'") for w in known_words}
+        scowl_words = verified_vocab
 
     cleaned: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
@@ -297,10 +385,15 @@ def filter_episodes(
                 and cleaned[-1].get("left") == base_left
                 and str(cleaned[-1].get("target", "")).startswith(word_prefix)
             ):
-                # Already handled or can be merged into previous episode
                 prev = cleaned[-1]
                 reconstructed_target = word_prefix + raw_target
-                if reconstructed_target.lower() in valid_vocab:
+                ok_target, _ = _is_verified_repair_target(
+                    reconstructed_target,
+                    str(prev.get("typed", "")),
+                    verified_vocab,
+                    scowl_words,
+                )
+                if ok_target:
                     prev["target"] = reconstructed_target
                     prev["filter_note"] = "merged_chained_suffix_repair"
                     stats["merged_chained_suffix_repair"] += 1
@@ -317,13 +410,18 @@ def filter_episodes(
         typed = str(ep["typed"])
         auto_c = str(ep["auto_committed"])
         target = str(ep["target"])
+        target_norm = target.lower().replace("’", "'")
         future_eps = episodes[i + 1 : i + 10]
         future_word = recover_final_word_from_future_left(left, typed, target, auto_c, future_eps)
 
         # Filter 3: Punctuation-boundary undo where target == auto_committed and typed != target
         # (e.g. dridau -> Friday, user backspaced space to type 'Friday.')
-        if sig in {"undo_then_edit", "undo_keep_literal"} and target.lower() == auto_c.lower() and typed.lower() != target.lower():
-            if target.lower() in valid_vocab:
+        if (
+            sig in {"undo_then_edit", "undo_keep_literal"}
+            and target.lower() == auto_c.lower()
+            and typed.lower() != target.lower()
+        ):
+            if target_norm in verified_vocab:
                 ep["signal"] = "accepted_correction"
                 ep["filter_note"] = "reclassified_punctuation_undo_to_accepted"
                 sig = "accepted_correction"
@@ -339,15 +437,8 @@ def filter_episodes(
             "candidate_selected",
             "cursor_inspect_repair",
         }:
-            # Check if this is a keep-literal signal
+            # Keep-literal signals: user explicitly rejected an autocorrection and kept `target`.
             if sig in {"undo_keep_literal", "candidate_keep_literal"}:
-                # An `undo_keep_literal` event is frequently emitted by `flushPending()` when
-                # the user presses Backspace once to start clearing/deleting a word (e.g.
-                # `github` -> `GitHub` then clearing the search box, or `ca` -> `Ca` then
-                # clearing, or `menriom` -> `mention` then editing).
-                # Therefore, a keep-literal signal is ONLY valid if `future_word` explicitly
-                # confirms that `target` remained in the text (exact case match for casing
-                # undos, or case-insensitive match for lexical undos).
                 is_casing_only_undo = typed.lower() == auto_c.lower() and typed != auto_c
                 if future_word is None:
                     ep["reject_reason"] = f"unconfirmed_undo_literal_cleared_or_end:{target}"
@@ -362,7 +453,10 @@ def filter_episodes(
                         stats["rejected_aborted_undo_literal"] += 1
                         continue
                 elif future_word.lower() != target.lower():
-                    if future_word.lower() in valid_vocab and is_plausible_typo_or_prefix(typed, future_word):
+                    ok_future, _ = _is_verified_repair_target(
+                        future_word, typed, verified_vocab, scowl_words
+                    )
+                    if ok_future and is_plausible_typo_or_prefix(typed, future_word, "undo_then_edit"):
                         ep["signal"] = "undo_then_edit"
                         ep["target"] = future_word
                         ep["filter_note"] = f"recovered_from_future:{target}->{future_word}"
@@ -374,7 +468,7 @@ def filter_episodes(
                         stats["rejected_aborted_undo_literal"] += 1
                     continue
 
-                if target.lower() not in valid_vocab:
+                if not _is_valid_ascii_word(target):
                     ep["reject_reason"] = f"unattested_nonword_literal:{target}"
                     rejected.append(ep)
                     stats["rejected_unattested_literal"] += 1
@@ -384,17 +478,20 @@ def filter_episodes(
                 stats["kept_clean_keep_literal"] += 1
                 continue
 
-            # Otherwise it's a repair/selection signal (typed -> target)
+            # Repair/selection signal (typed -> target)
+            ok_target, target_err = _is_verified_repair_target(
+                target, typed, verified_vocab, scowl_words
+            )
+
             # Filter 2: Chained-Edit / Intermediate-Typo Recovery via future `left` context
-            if target.lower() not in valid_vocab or (
+            if not ok_target or (
                 future_word
                 and future_word.lower() != target.lower()
-                and future_word.lower() in valid_vocab
-                and is_plausible_typo_or_prefix(typed, future_word)
+                and _is_verified_repair_target(future_word, typed, verified_vocab, scowl_words)[0]
+                and is_plausible_typo_or_prefix(typed, future_word, sig)
             ):
-                # Check if the user inserted `target` BEFORE `auto_c` (Mind-change / word insertion, e.g. [182] asian -> east Asian)
+                # Check if the user inserted `target` BEFORE `auto_c` (Mind-change / word insertion)
                 if future_word and future_word.lower() == target.lower():
-                    # Check if the word right after `target` in future `left` is `auto_c`!
                     anchor = (left + target + " ")[-36:]
                     inserted_before = any(
                         (anchor in str(fe.get("left", "")))
@@ -410,8 +507,11 @@ def filter_episodes(
                         stats["rejected_mind_change_rephrase"] += 1
                         continue
 
-                if future_word and future_word.lower() in valid_vocab and is_plausible_typo_or_prefix(typed, future_word):
-                    # Mark intermediate chained episodes at the same left context to skip
+                if (
+                    future_word
+                    and _is_verified_repair_target(future_word, typed, verified_vocab, scowl_words)[0]
+                    and is_plausible_typo_or_prefix(typed, future_word, sig)
+                ):
                     for offset in range(1, min(4, len(episodes) - i)):
                         next_ep = episodes[i + offset]
                         next_base, _ = split_trailing_word_prefix(str(next_ep.get("left", "")))
@@ -420,11 +520,10 @@ def filter_episodes(
                     ep["target"] = future_word
                     ep["filter_note"] = f"chained_repair_recovered:{target}->{future_word}"
                     target = future_word
+                    ok_target, target_err = True, None
                     stats["recovered_chained_repair"] += 1
 
-            # If the user selected a candidate (`candidate_selected`), e.g. `democrac` -> `Democrat`
-            # or `ther` -> `the`, but then immediately overwrote or deleted it in `future_word`
-            # (e.g. `Democrat` -> `Demo Party`, `Hi the` -> `Hi folks`), reject as aborted!
+            # Reject if user selected a candidate or repaired, then immediately overwrote it
             next_left_0 = str(episodes[i + 1].get("left", "")) if i + 1 < len(episodes) else ""
             if sig == "candidate_selected" and (
                 (
@@ -440,12 +539,20 @@ def filter_episodes(
                     and target.lower().startswith(next_left_0.strip().lower())
                 )
             ):
-                ep["reject_reason"] = f"candidate_selected_overwritten_in_future:{target}->{future_word or next_left_0.strip()}"
+                ep["reject_reason"] = (
+                    f"candidate_selected_overwritten_in_future:{target}->{future_word or next_left_0.strip()}"
+                )
                 rejected.append(ep)
                 stats["rejected_overwritten_candidate_selection"] += 1
                 continue
 
-            # Filter 4: Mind-change / rephrasing check (even when `target` is in valid_vocab, e.g. 'asian' -> 'east')
+            if future_word and future_word.lower() != target.lower() and not future_word.lower().startswith(target.lower()):
+                ep["reject_reason"] = f"repair_overwritten_in_future:{target}->{future_word}"
+                rejected.append(ep)
+                stats["rejected_overwritten_repair"] += 1
+                continue
+
+            # Filter 4: Mind-change / word insertion check
             if future_word and future_word.lower() == target.lower():
                 anchor = (left + target + " ")[-36:]
                 inserted_before = any(
@@ -462,20 +569,36 @@ def filter_episodes(
                     stats["rejected_mind_change_rephrase"] += 1
                     continue
 
-            # Filter 5: Target must be in valid_vocab and a plausible typo/prefix of `typed`
-            if target.lower() not in valid_vocab:
-                ep["reject_reason"] = f"target_not_in_vocab:{target}"
+            # Filter 5: Strict verified target lexicon & plausibility gate
+            if not ok_target:
+                ep["reject_reason"] = target_err or f"target_not_in_vocab:{target}"
                 rejected.append(ep)
                 stats["rejected_target_not_in_vocab"] += 1
                 continue
 
-            if not is_plausible_typo_or_prefix(typed, target):
+            if not is_plausible_typo_or_prefix(typed, target, sig):
                 ep["reject_reason"] = f"implausible_edit_distance:{typed}->{target}"
                 rejected.append(ep)
                 stats["rejected_implausible_distance"] += 1
                 continue
 
-            # Deduplicate identical bursts (e.g. [101], [102] duplicate 'q' -> 'a')
+            # Reject short-word mind-change rewrites where auto-commit already made a
+            # 1-edit fix and the user replaced it with a 2-edit different-initial word
+            # (e.g. typed='nad', auto='and' -> target='Has').
+            if (
+                min(len(typed), len(target)) <= 3
+                and osa_distance(typed, target) >= 2
+                and typed[0].lower() != target[0].lower()
+                and auto_c
+                and auto_c.lower() != typed.lower()
+                and osa_distance(typed, auto_c) <= 1
+            ):
+                ep["reject_reason"] = f"short_word_mind_change:{typed}({auto_c})->{target}"
+                rejected.append(ep)
+                stats["rejected_mind_change_rephrase"] += 1
+                continue
+
+            # Deduplicate identical bursts
             dedup_key = (left[-32:], typed.lower(), target.lower(), sig)
             if dedup_key in seen_clean_keys:
                 ep["reject_reason"] = "duplicate_burst_episode"
@@ -490,7 +613,7 @@ def filter_episodes(
 
         # Confirmation signals: accepted_correction & unchallenged_keep
         if sig == "accepted_correction":
-            if target.lower() not in valid_vocab:
+            if target_norm not in verified_vocab:
                 ep["reject_reason"] = f"accepted_nonword:{target}"
                 rejected.append(ep)
                 stats["rejected_unverified_confirmation"] += 1
@@ -505,10 +628,16 @@ def filter_episodes(
             continue
 
         if sig == "unchallenged_keep":
-            # Filter 6: Drop unchallenged_keep if the word is an unknown typo (e.g. 'midrl', 'ww', 'stre')
-            # or was later edited in future context
-            if target.lower() not in valid_vocab:
+            # Filter 6: Drop unchallenged_keep if the word is an unknown typo (rather than
+            # guessing an ambiguous target), an obscure 2-letter abbreviation (overwhelmingly
+            # unfixed typos like 'ir', 'ut', 'ww', 'th', 'ro', 'od'), or was later edited.
+            if target_norm not in verified_vocab:
                 ep["reject_reason"] = f"unchallenged_unknown_typo:{target}"
+                rejected.append(ep)
+                stats["rejected_unchallenged_typo"] += 1
+                continue
+            if len(target_norm) == 2 and target_norm not in COMMON_TWO_LETTER_WORDS:
+                ep["reject_reason"] = f"unchallenged_obscure_two_letter:{target}"
                 rejected.append(ep)
                 stats["rejected_unchallenged_typo"] += 1
                 continue
@@ -523,8 +652,10 @@ def filter_episodes(
     for ep in cleaned:
         b_left = extract_bounded_left(str(ep.get("left", "")))
         ep["bounded_left"] = b_left
-        ep["bounded_sentence_start"] = (b_left.strip() == "")
-        ep["target_in_cng_vocab"] = (str(ep.get("target", "")).lower().replace("’", "'") in cng_spellings)
+        ep["bounded_sentence_start"] = b_left.strip() == ""
+        ep["target_in_cng_vocab"] = (
+            str(ep.get("target", "")).lower().replace("’", "'") in cng_spellings
+        )
 
     return cleaned, rejected, dict(stats)
 

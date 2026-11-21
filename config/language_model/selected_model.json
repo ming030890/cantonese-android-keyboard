@@ -37,12 +37,12 @@
   "english_policy": {
     "candidate_source": "TRAIN-attested LM vocabulary plus 169575 dictionary forms in the complementary English typing channel",
     "implementation": "../QwenASR/crates/cantonese-ngram/src/cnn.rs::english_suggestions",
-    "parameter_source": "Native 22-24-1 FFN warm-started with authentic-context short-word supervision; literal-score input disabled; accepted parent threshold retained",
+    "parameter_source": "Native 24-24-1 FFN with learned mid_sentence_cap + exact-Bayes noisy-channel beam split decoder; calibrated on quarantined train + field_train (zero eval leakage)",
     "backspace_undo": true,
     "qualification_report": "config/language_model/qualification_audit_20261108.json",
     "production_qualified": false,
     "acceptance_source": "../QwenASR/crates/cantonese-ngram/src/english_acceptance.json",
-    "acceptance_sha256": "3b23c400fab207b4db4f1da3da0dd712726397f1ab4c0142dfc361a8eb35e51f",
+    "acceptance_sha256": "aa244a15bcebc0032ff5923b23cbf6a16e685720f6123e180ef317310d4d21fa",
     "touch_evidence_used": false,
     "primary_metric": "whole-message ITE plus mixed Cantonese/English controller replay",
     "known_word_policy": "Learned original-word versus replacement evidence",
@@ -51,7 +51,7 @@
       "schema": "english-noisy-channel-v1",
       "candidate_source": "169575 dictionary forms; TRAIN unigram counts and explicitly imputed UK-root priors",
       "files": {
-        "channel.json": "b728093224bd62df7ef472b6ce6f49bf28f7f752b80a49581e77aacae67532ea",
+        "channel.json": "b57d2f1d9d576e4cf48751ff2ef9839669c2b7e221431857bb256bd72fb8a3c7",
         "lexicon.tsv": "465762ffdb780b169ab021c3e2a2d5b453dae6dafc2befa49d1f4378a70bc6f0",
         "metadata.json": "fee94efab409cf22a7bcdd112e2cb576139db0bf2a8c6f6491467960cae9c69a",
         "policy.json": "63974ee270eeb1ccaf0d8eb58a99b0074d1f28c2b86566b606a59f2ac4ff1ce6",

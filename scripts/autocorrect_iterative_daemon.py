@@ -5,6 +5,7 @@ Mac mini LAN Collector, Notifier & On-Demand Iterative Autocorrect Trainer.
 Listens on 0.0.0.0:8765 for edit-pattern episodes uploaded over home Wi-Fi by
 Internal Testing Track builds of Cantonese Voice Keyboard:
   - POST /api/v1/autocorrect-episodes  (stores episodes & sends notification; does NOT auto-train by default)
+  - POST /api/v1/swipe-episodes        (stores swipe gesture + word episodes in data/user_swipe/episodes.jsonl)
   - GET  /api/v1/status                (returns stored episode counts & breakdown)
   - POST /api/v1/train                 (triggers an iterative training round on demand)
 """
@@ -34,6 +35,9 @@ REPO_ROOT = APP_ROOT.parent
 
 DEFAULT_DATA_DIR = APP_ROOT / "data" / "user_autocorrect"
 DEFAULT_EPISODES_FILE = DEFAULT_DATA_DIR / "episodes.jsonl"
+DEFAULT_SWIPE_DATA_DIR = APP_ROOT / "data" / "user_swipe"
+DEFAULT_SWIPE_EPISODES_FILE = DEFAULT_SWIPE_DATA_DIR / "episodes.jsonl"
+FROZEN_FIELD_EVAL_FILE = APP_ROOT / "config" / "autocorrect_eval_v5" / "user_field_eval.jsonl"
 DEFAULT_NOTIFY_LOG = DEFAULT_DATA_DIR / "notifications.log"
 DEFAULT_SMTP_CONFIG = Path.home() / ".config" / "autocorrect_notify.json"
 DEFAULT_OUTPUT_DIR = APP_ROOT / "build" / "user-iterative-training"
@@ -53,7 +57,31 @@ VALID_WORDS_TXT = (
     REPO_ROOT / "QwenASR" / "crates" / "cantonese-ngram" / "src" / "english_valid_words.txt"
 )
 ASSETS_DIR = APP_ROOT / "app" / "src" / "main" / "assets"
-SUGGESTION_PROBE_BIN = Path("/private/tmp/cng-host-test/release/suggestion_probe")
+HOST_PROBES_TARGET = APP_ROOT / "build" / "host-probes"
+SUGGESTION_PROBE_BIN = HOST_PROBES_TARGET / "release" / "suggestion_probe"
+CNG_MANIFEST = REPO_ROOT / "QwenASR" / "crates" / "cantonese-ngram" / "Cargo.toml"
+
+
+def ensure_suggestion_probe(force_rebuild: bool = False) -> Path:
+    """Ensure the persistent host `suggestion_probe` binary is built against current KBLM03."""
+    if force_rebuild or not SUGGESTION_PROBE_BIN.exists():
+        HOST_PROBES_TARGET.mkdir(parents=True, exist_ok=True)
+        env = os.environ.copy()
+        env["CARGO_TARGET_DIR"] = str(HOST_PROBES_TARGET)
+        subprocess.run(
+            [
+                "cargo",
+                "build",
+                "--manifest-path",
+                str(CNG_MANIFEST),
+                "--release",
+                "--bin",
+                "suggestion_probe",
+            ],
+            env=env,
+            check=True,
+        )
+    return SUGGESTION_PROBE_BIN
 
 ACTIONABLE_SIGNALS = {
     "undo_keep_literal",
@@ -284,9 +312,10 @@ def align_edits(typed: str, target: str) -> list[tuple[str, str, str]]:
 def update_channel_from_episodes(
     base_channel: dict[str, Any],
     episodes: list[dict[str, Any]],
-    step_discount: float = 0.08,
+    step_discount: float = 0.02,
+    max_delta: float = 0.15,
 ) -> tuple[dict[str, Any], int]:
-    """Nudge character error channel costs toward observed user typo patterns."""
+    """Gently nudge character error channel costs toward observed 1-edit user typo patterns."""
     updated = json.loads(json.dumps(base_channel))
 
     def idx(ch: str) -> int:
@@ -313,26 +342,35 @@ def update_channel_from_episodes(
         target = str(ep.get("target", "")).strip()
         if not typed or not target or typed.lower() == target.lower():
             continue
-        if abs(len(typed) - len(target)) > 4:
+        # Skip prefix completions (e.g. 'recommendatio' -> 'recommendation')
+        if target.lower().startswith(typed.lower()):
             continue
-        for kind, a, b in align_edits(typed, target):
+        ops = align_edits(typed, target)
+        # Only learn channel costs from unambiguous single-edit repairs
+        if len(ops) != 1:
+            continue
+        for kind, a, b in ops:
             ia, ib = idx(a), idx(b)
             if kind == "substitution" and "substitution" in updated:
+                orig = base_channel["substitution"][ia][ib]
                 cur = updated["substitution"][ia][ib]
-                updated["substitution"][ia][ib] = round(max(0.25, cur - step_discount), 4)
+                updated["substitution"][ia][ib] = round(max(0.25, orig - max_delta, cur - step_discount), 4)
                 edit_count += 1
             elif kind == "insertion" and "insertion" in updated:
+                orig = base_channel["insertion"][ia][ib]
                 cur = updated["insertion"][ia][ib]
-                updated["insertion"][ia][ib] = round(max(0.25, cur - step_discount), 4)
+                updated["insertion"][ia][ib] = round(max(0.25, orig - max_delta, cur - step_discount), 4)
                 edit_count += 1
             elif kind == "transposition" and "transposition" in updated:
+                orig = base_channel["transposition"][ia][ib]
                 cur = updated["transposition"][ia][ib]
-                updated["transposition"][ia][ib] = round(max(0.25, cur - step_discount), 4)
+                updated["transposition"][ia][ib] = round(max(0.25, orig - max_delta, cur - step_discount), 4)
                 edit_count += 1
             elif kind == "deletion" and "deletion" in updated:
                 col = 1 if ia > 0 else 0
+                orig = base_channel["deletion"][ia][col]
                 cur = updated["deletion"][ia][col]
-                updated["deletion"][ia][col] = round(max(0.25, cur - step_discount), 4)
+                updated["deletion"][ia][col] = round(max(0.25, orig - max_delta, cur - step_discount), 4)
                 edit_count += 1
     return updated, edit_count
 
@@ -519,16 +557,64 @@ def forward_ffn(
     return Z_in, H, logits, probs
 
 
+def _channel_char_id(ch: str) -> int:
+    o = ord(ch)
+    if 97 <= o <= 122:
+        return o - 97 + 1
+    if ch == "'":
+        return 27
+    if ch == " ":
+        return 28
+    return 0
+
+
+def _channel_edit_cost(channel: dict[str, Any], observed: str, intended: str, cap: float = 20.0) -> float:
+    obs = observed.lower().replace("’", "'")
+    tgt = intended.lower().replace("’", "'")
+    n, m = len(obs), len(tgt)
+    if n > 32 or m > 32:
+        return cap
+    sub, dele, ins, trans = channel["substitution"], channel["deletion"], channel["insertion"], channel["transposition"]
+    obs_ids = [_channel_char_id(c) for c in obs]
+    tgt_ids = [_channel_char_id(c) for c in tgt]
+    dp = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if i == 0 and j == 0:
+                continue
+            v = 1e30
+            if i > 0:
+                p = obs_ids[i - 2] if i > 1 else 0
+                c = dp[i - 1][j] + ins[p][obs_ids[i - 1]]
+                if c < v:
+                    v = c
+            if j > 0:
+                rep = (j > 1 and tgt[j - 2] == tgt[j - 1]) or (j < m and tgt[j] == tgt[j - 1])
+                c = dp[i][j - 1] + dele[tgt_ids[j - 1]][1 if rep else 0]
+                if c < v:
+                    v = c
+            if i > 0 and j > 0:
+                c = dp[i - 1][j - 1] + sub[tgt_ids[j - 1]][obs_ids[i - 1]]
+                if c < v:
+                    v = c
+            if i > 1 and j > 1 and obs[i - 1] == tgt[j - 2] and obs[i - 2] == tgt[j - 1]:
+                c = dp[i - 2][j - 2] + trans[tgt_ids[j - 2]][tgt_ids[j - 1]]
+                if c < v:
+                    v = c
+            dp[i][j] = v
+    return min(float(np.float32(dp[n][m])), cap)
+
+
 def fine_tune_acceptance_model(
     base_model: dict[str, Any],
     episodes: list[dict[str, Any]],
-    steps: int = 250,
-    lr: float = 2e-3,
-    l2_anchor: float = 0.15,
+    steps: int = 120,
+    lr: float = 1e-3,
+    l2_anchor: float = 2.0,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """
-    Warm-start fine-tune the 22-24-1 ReLU acceptance network (`shared-english-acceptance-v4-dictionary-ffn`)
-    using exact CNN features from `suggestion_probe`, L2-anchored to production weights.
+    Warm-start fine-tune the 22/24-24-1 ReLU acceptance network using exact KBLM03
+    features from `suggestion_probe`, L2-anchored to production weights.
     """
     disabled_indices: list[int] = list(base_model.get("disabled_input_indices", [1]))
     mean = np.array(base_model["means"], dtype=np.float64)
@@ -540,6 +626,8 @@ def fine_tune_acceptance_model(
     threshold = float(base_model["threshold"])
     t_logit = float(np.log(threshold / (1.0 - threshold)))
     margin_cap = float(base_model.get("margin_cap", 20.0))
+    n_feats = len(mean)
+    channel_data = json.loads(PROD_CHANNEL_JSON.read_text(encoding="utf-8")) if n_feats >= 24 else None
 
     # Query `suggestion_probe` in batch for exact CNN candidate & runner scores
     reqs = [
@@ -547,10 +635,11 @@ def fine_tune_acceptance_model(
         for ep in episodes
     ]
     probe_lines: list[str] = []
-    if SUGGESTION_PROBE_BIN.exists() and ASSETS_DIR.exists() and reqs:
+    probe_bin = ensure_suggestion_probe()
+    if probe_bin.exists() and ASSETS_DIR.exists() and reqs:
         inp = "\n".join(json.dumps(r, ensure_ascii=False) for r in reqs) + "\n"
         out = subprocess.check_output(
-            [str(SUGGESTION_PROBE_BIN), str(ASSETS_DIR)],
+            [str(probe_bin), str(ASSETS_DIR)],
             input=inp.encode("utf-8"),
         ).decode("utf-8")
         probe_lines = [l for l in out.splitlines() if l.strip()]
@@ -587,7 +676,24 @@ def fine_tune_acceptance_model(
             lit_score=res.get("literalScore"),
             margin_cap=margin_cap,
         )
+        if n_feats >= 24 and channel_data is not None:
+            left_s = str(ep.get("left", ""))
+            cap1 = bool(typed) and typed[0].isupper()
+            t_end = left_s.rstrip()
+            sent_start = (not left_s.strip()) or t_end.endswith((".", "?", "!", "\n")) or left_s.rstrip(" \t").endswith("\n")
+            msc = 1.0 if (cap1 and not sent_start) else 0.0
+            best_ch = _channel_edit_cost(channel_data, typed, str(c0["word"]), cap=margin_cap)
+            if c1 is not None:
+                r_ch = _channel_edit_cost(channel_data, typed, str(c1["word"]), cap=margin_cap)
+                ch_margin = max(-margin_cap, min(margin_cap, r_ch - best_ch))
+            else:
+                ch_margin = margin_cap
+            if n_feats == 24:
+                x = np.concatenate([x, np.array([msc, ch_margin], dtype=np.float64)])
+            else:
+                x = np.concatenate([x, np.array([msc, best_ch, ch_margin], dtype=np.float64)])
 
+        raw_margin = float(x[3])
         if sig == "unchallenged_keep":
             xs.append(x)
             ys.append(0.0)
@@ -596,19 +702,19 @@ def fine_tune_acceptance_model(
         elif sig in {"undo_keep_literal", "candidate_keep_literal"}:
             xs.append(x)
             ys.append(0.0)
-            ws.append(8.0)
+            ws.append(12.0)
             cats.append("keep_literal")
         elif sig == "accepted_correction":
             if str(c0["word"]).lower() == target.lower():
                 xs.append(x)
                 ys.append(1.0)
-                ws.append(1.5)
+                ws.append(1.0 if raw_margin >= 3.0 else 0.5)
                 cats.append("accepted_correction")
         else:
             if str(c0["word"]).lower() == target.lower() and comp0 == 0:
                 xs.append(x)
                 ys.append(1.0)
-                ws.append(4.0)
+                ws.append(6.0 if raw_margin >= 3.0 else 2.0)
                 cats.append("repair_top1_target")
             elif str(c0["word"]).lower() != target.lower():
                 xs.append(x)
@@ -660,7 +766,7 @@ def fine_tune_acceptance_model(
         )
         d_logits = (probs - y) * w / n
         grad_W2 = H.T @ d_logits + l2_anchor * (W2 - W2_0)
-        grad_b2 = float(np.sum(d_logits)) + l2_anchor * (b2 - b2_0)
+        grad_b2 = float(np.sum(d_logits)) + 5.0 * l2_anchor * (b2 - b2_0)
 
         d_H = np.outer(d_logits, W2)
         d_H_pre = d_H * (H > 0.0)
@@ -731,8 +837,10 @@ class IterativeAutocorrectDaemon:
         auto_train: bool = False,
         min_new_actionable: int = 5,
         apply_to_tree: bool = False,
+        swipe_episodes_file: Path = DEFAULT_SWIPE_EPISODES_FILE,
     ) -> None:
         self.episodes_file = episodes_file
+        self.swipe_episodes_file = swipe_episodes_file
         self.output_dir = output_dir
         self.notify_email = notify_email
         self.auto_train = auto_train
@@ -741,10 +849,13 @@ class IterativeAutocorrectDaemon:
         self.lock = threading.Lock()
         self.training_lock = threading.Lock()
         self.episodes_file.parent.mkdir(parents=True, exist_ok=True)
+        self.swipe_episodes_file.parent.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         existing = load_episodes(self.episodes_file)
         self.seen_keys: set[str] = {episode_key(ep) for ep in existing}
+        existing_swipe = load_episodes(self.swipe_episodes_file)
+        self.seen_swipe_keys: set[str] = {episode_key(ep) for ep in existing_swipe}
         self.new_actionable_since_train = 0
         self.last_notification: dict[str, Any] | None = None
         self.last_training_report: dict[str, Any] | None = None
@@ -755,7 +866,32 @@ class IterativeAutocorrectDaemon:
             except Exception:
                 pass
 
+    def ingest_swipe_episodes(self, incoming: list[dict[str, Any]]) -> dict[str, Any]:
+        added = 0
+        with self.lock:
+            with self.swipe_episodes_file.open("a", encoding="utf-8") as f:
+                for ep in incoming:
+                    if not isinstance(ep, dict):
+                        continue
+                    key = episode_key(ep)
+                    if key in self.seen_swipe_keys:
+                        continue
+                    self.seen_swipe_keys.add(key)
+                    ep["received_at"] = datetime.now(timezone.utc).isoformat()
+                    f.write(json.dumps(ep, ensure_ascii=False) + "\n")
+                    added += 1
+            total_swipe = len(self.seen_swipe_keys)
+        return {
+            "received": len(incoming),
+            "added": added,
+            "total_swipe_episodes": total_swipe,
+        }
+
     def ingest_episodes(self, incoming: list[dict[str, Any]]) -> dict[str, Any]:
+        swipe_only = [ep for ep in incoming if isinstance(ep, dict) and ep.get("kind") == "swipe"]
+        if swipe_only:
+            self.ingest_swipe_episodes(swipe_only)
+        incoming = [ep for ep in incoming if not (isinstance(ep, dict) and ep.get("kind") == "swipe")]
         added_episodes: list[dict[str, Any]] = []
         added_actionable = 0
         with self.lock:
@@ -832,6 +968,8 @@ class IterativeAutocorrectDaemon:
         cleaned_episodes, rejected_episodes, filter_stats = filter_episodes(raw_episodes)
         counts = Counter(str(ep.get("signal", "unknown")) for ep in cleaned_episodes)
         actionable_total = sum(counts[s] for s in ACTIONABLE_SIGNALS)
+        swipe_episodes = load_episodes(self.swipe_episodes_file)
+        swipe_counts = Counter(str(ep.get("signal", "unknown")) for ep in swipe_episodes)
         return {
             "status": "ok",
             "mode": "auto_train" if self.auto_train else "store_and_notify_only",
@@ -843,6 +981,9 @@ class IterativeAutocorrectDaemon:
             "rejected_episodes": len(rejected_episodes),
             "actionable_clean_episodes": actionable_total,
             "signals_clean": dict(counts),
+            "swipe_episodes_file": str(self.swipe_episodes_file),
+            "swipe_episodes": len(swipe_episodes),
+            "swipe_signals": dict(swipe_counts),
             "filter_stats": filter_stats,
             "last_notification": self.last_notification,
             "last_training": self.last_training_report,
@@ -857,6 +998,21 @@ class IterativeAutocorrectDaemon:
                 self.new_actionable_since_train = 0
 
             episodes, rejected_episodes, filter_stats = filter_episodes(raw_episodes)
+            # Exclude frozen user field eval cases from training
+            if FROZEN_FIELD_EVAL_FILE.exists():
+                eval_keys = {
+                    (int(e.get("ts", -1)), str(e.get("typed", "")).casefold())
+                    for e in load_episodes(FROZEN_FIELD_EVAL_FILE)
+                }
+                eval_ctx_keys = {
+                    (" ".join(str(e.get("left", "")).casefold().split()), str(e.get("typed", "")).casefold())
+                    for e in load_episodes(FROZEN_FIELD_EVAL_FILE)
+                }
+                episodes = [
+                    e for e in episodes
+                    if (int(e.get("ts", -1)), str(e.get("typed", "")).casefold()) not in eval_keys
+                    and (" ".join(str(e.get("left", "")).casefold().split()), str(e.get("typed", "")).casefold()) not in eval_ctx_keys
+                ]
             DEFAULT_CLEAN_FILE.write_text(
                 "\n".join(json.dumps(e, ensure_ascii=False) for e in episodes) + "\n",
                 encoding="utf-8",
@@ -936,7 +1092,7 @@ def make_handler(daemon: IterativeAutocorrectDaemon):
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else ""
 
-            if self.path.startswith("/api/v1/autocorrect-episodes"):
+            if self.path.startswith("/api/v1/autocorrect-episodes") or self.path.startswith("/api/v1/swipe-episodes"):
                 episodes: list[dict[str, Any]] = []
                 try:
                     parsed = json.loads(raw) if raw.strip() else {}
@@ -952,7 +1108,10 @@ def make_handler(daemon: IterativeAutocorrectDaemon):
                                 episodes.append(json.loads(line))
                             except json.JSONDecodeError:
                                 continue
-                result = daemon.ingest_episodes(episodes)
+                if self.path.startswith("/api/v1/swipe-episodes"):
+                    result = daemon.ingest_swipe_episodes(episodes)
+                else:
+                    result = daemon.ingest_episodes(episodes)
                 self._send_json(200, {"status": "ok", **result})
             elif self.path.startswith("/api/v1/train"):
                 report = daemon.run_training_round()

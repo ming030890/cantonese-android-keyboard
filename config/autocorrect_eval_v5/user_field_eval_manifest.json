@@ -1,0 +1,21 @@
+{
+  "schema": "user-field-eval-v1",
+  "created_utc": "2026-11-21T10:55:10.710702+00:00",
+  "source": "data/user_autocorrect/episodes_clean.jsonl",
+  "split_method": "chronological_session_boundary_80_20",
+  "min_session_gap_ms": 300000,
+  "train_count_at_freeze": 2192,
+  "eval_count": 526,
+  "eval_ts_min": 1794766363619,
+  "eval_ts_max": 1794936955988,
+  "eval_cutoff_utc": "2026-11-15T18:12:43.619000+00:00",
+  "signals": {
+    "accepted_correction": 222,
+    "candidate_selected": 8,
+    "unchallenged_keep": 276,
+    "backspace_retype_repair": 18,
+    "undo_then_edit": 1,
+    "cursor_inspect_repair": 1
+  },
+  "eval_sha256": "6367aa5f51d0b176adefa32927df0ada310d9f32ad1aaf6ed46881c36bc317ad"
+}

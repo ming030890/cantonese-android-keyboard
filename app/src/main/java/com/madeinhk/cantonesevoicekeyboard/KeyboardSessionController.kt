@@ -83,6 +83,9 @@ internal class KeyboardSessionController(
         english?.onAutocorrectEpisode = { episode ->
             AutocorrectTelemetryStore.record(context, episode)
         }
+        english?.onSwipeEpisode = { episode ->
+            SwipeTelemetryStore.record(context, episode)
+        }
         english?.autoCapitalizationEnabled = settings.autoCapitalizationEnabled
         english?.quickEnglishEnabled = { autocorrectActive(KeyboardInputMode.Quick) }
         english?.attachQuick(quick)
@@ -102,6 +105,7 @@ internal class KeyboardSessionController(
     private val _numPadVariant = MutableStateFlow(NumPadVariant.Number)
     val numPadVariant = _numPadVariant.asStateFlow()
     private var textPanel = KeyboardInputMode.Quick
+    private var quickSwipeAutoSpaceInserted = false
     private var pendingTouch: EnglishTouchEvidence? = null
     private val boundaryQueue by lazy { english?.let { BoundaryTransactionQueue(it.scope) } }
     private fun queueEditorAction(action: () -> Unit): Boolean {
@@ -582,7 +586,11 @@ internal class KeyboardSessionController(
             refreshPredictions()
             return
         }
-        // Digits/identifiers are literal; don't correct a preceding partial token.
+        // Digits/identifiers (or letters when autocorrect is off): preserve spacing after a swipe.
+        if (charToCommit.length == 1 && charToCommit[0].isLetterOrDigit()) {
+            english?.consumePendingSwipeSpace()
+        }
+        quickSwipeAutoSpaceInserted = false
         finishEnglishLiteral()
         if (quick.hasActiveInput()) quick.accept()
         handwriting.accept()
@@ -598,6 +606,7 @@ internal class KeyboardSessionController(
         suggestions.onUserTyped()
         userEditedCurrentField = true
         pendingTouch = null
+        quickSwipeAutoSpaceInserted = false
         finishEnglishLiteral()
         if (quick.hasActiveInput()) quick.accept()
         handwriting.accept()
@@ -610,7 +619,7 @@ internal class KeyboardSessionController(
             _shiftState.value = ShiftState.Off
             manualShift = false
         }
-        coordinator.swipe(centersPx, pointsXyt, shiftMode) {
+        coordinator.swipe(centersPx, pointsXyt, shiftMode, fromQuick = textPanel == KeyboardInputMode.Quick) {
             refreshPunctuation()
             refreshAutoCapitalization()
             refreshSpecialFieldCandidates()
@@ -623,6 +632,9 @@ internal class KeyboardSessionController(
         suggestions.onUserTyped()
         userEditedCurrentField = true
         val typed = if (_shiftState.value.isUppercase) char.uppercase() else char
+        if (!quick.hasActiveInput() && typed.length == 1 && typed[0].isAsciiLetter()) {
+            quickSwipeAutoSpaceInserted = english?.consumePendingSwipeSpace() == true
+        }
         if (english?.inspectingWord == true || english?.hasSwipeCandidates == true) english.reset()
         quick.onKey(typed)
         if (_shiftState.value == ShiftState.Shifted) {
@@ -761,10 +773,16 @@ internal class KeyboardSessionController(
         }
         english?.reset()
         if (_keyboardInputMode.value == KeyboardInputMode.Quick) {
+            val removeSwipeAutoSpace = quickSwipeAutoSpaceInserted && text.any { it.code > 0x7F }
+            quickSwipeAutoSpaceInserted = false
             quick.selectCandidate(text)
+            if (removeSwipeAutoSpace) {
+                editor.replaceTextBeforeCursor(" $text", text)
+            }
             if (quick.hasActiveInput() && autocorrectActive(KeyboardInputMode.Quick))
                 english?.observeQuick(quick.getComposingText(), null)
         } else {
+            quickSwipeAutoSpaceInserted = false
             handwriting.selectCandidate(text)
         }
         refreshPunctuation()
@@ -853,6 +871,7 @@ internal class KeyboardSessionController(
     private fun finishSession(releaseModel: Boolean) {
         english?.flushAutocorrectEpisodes()
         AutocorrectTelemetryStore.flushIfOnWifi(context)
+        SwipeTelemetryStore.flushIfOnWifi(context)
         quick.discard()
         voice.finish(releaseModel, inputViewSession)
         handwriting.finish(releaseModel, inputViewSession)

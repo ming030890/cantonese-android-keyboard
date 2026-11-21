@@ -54,7 +54,9 @@ internal class EnglishInputCoordinator(
     private var closed = false
     var onContextRevised: () -> Unit = {}
     var onAutocorrectEpisode: (AutocorrectEpisode) -> Unit = {}
+    var onSwipeEpisode: (SwipeEpisode) -> Unit = {}
     internal val editTracker = AutocorrectEditTracker { onAutocorrectEpisode(it) }
+    internal val swipeTracker = SwipeEditTracker { onSwipeEpisode(it) }
     private val contextWindow = ContextRevisionWindow(
         editor, { engine }, scope, worker,
         { !closed && word.isEmpty() },
@@ -69,7 +71,9 @@ internal class EnglishInputCoordinator(
     private data class Undo(val original: String, val committed: String, val quick: Boolean, val cursor: Int?)
     private var undo: Undo? = null
     private data class SwipeCommit(val prefixSpace: String, val word: String, val cursor: Int?)
+    private data class SwipeTrailingSpace(val word: String, val cursor: Int?)
     private var swipeCommit: SwipeCommit? = null
+    private var pendingSwipeSpace: SwipeTrailingSpace? = null
     val hasSwipeCandidates get() = swipeCommit != null
     private var pendingBoundaryCursor: Int? = null
     private val _candidates = MutableStateFlow<List<HandwritingCandidate>>(emptyList())
@@ -221,11 +225,11 @@ internal class EnglishInputCoordinator(
         if (inspectingWord) reset()
         contextWindow.onTyping()
         undo = null
-        if (word.isEmpty() && letter.length == 1 && letter[0].isAsciiLetter() && activeSwipeCommit() != null) {
-            swipeCommit = null
-            editor.commitText(" ")
+        if (word.isEmpty() && letter.length == 1 && letter[0].isAsciiLetter()) {
+            consumePendingSwipeSpace()
         } else {
             swipeCommit = null
+            pendingSwipeSpace = null
         }
         if (word.isEmpty()) {
             val selection = editor.cursorSelection()
@@ -374,10 +378,58 @@ internal class EnglishInputCoordinator(
         return record
     }
 
+    private fun activeSwipeTrailingSpace(): SwipeTrailingSpace? {
+        val record = pendingSwipeSpace ?: return null
+        val selection = editor.cursorSelection()
+        if (selection != null && (selection.first != selection.second ||
+                (record.cursor != null && record.cursor != selection.first))) {
+            pendingSwipeSpace = null
+            return null
+        }
+        if (!editor.getTextBeforeCursor(record.word.length).orEmpty().endsWith(record.word)) {
+            pendingSwipeSpace = null
+            return null
+        }
+        return record
+    }
+
+    /**
+     * When the user switches from swipe to tap-typing a new word, insert a separating space
+     * if the previous swipe commit (or swipe candidate replacement) still sits immediately
+     * before the cursor with no trailing whitespace.
+     */
+    fun consumePendingSwipeSpace(): Boolean {
+        val hadSwipeCandidates = swipeCommit != null
+        val activeSwipe = activeSwipeCommit()
+        val activeTrailing = if (activeSwipe == null) activeSwipeTrailingSpace() else null
+        swipeCommit = null
+        pendingSwipeSpace = null
+        if (hadSwipeCandidates) {
+            _candidates.value = emptyList()
+            onCursorCandidates(emptyList())
+        }
+        if (activeSwipe == null && activeTrailing == null) return false
+        val before = editor.getTextBeforeCursor(2).orEmpty()
+        if (before.isNotEmpty() && !before.last().isWhitespace()) {
+            editor.commitText(" ")
+            return true
+        }
+        return false
+    }
+
+    private fun expectedPostCommitCursor(beforeCursor: Int?, delta: Int): Int? {
+        val liveCursor = editor.cursorSelection()?.first
+        return when {
+            liveCursor != null && beforeCursor != null && liveCursor == beforeCursor -> beforeCursor + delta
+            else -> liveCursor ?: beforeCursor?.let { it + delta }
+        }
+    }
+
     fun swipe(
         centersPx: FloatArray,
         pointsXyt: FloatArray,
         shiftMode: Int,
+        fromQuick: Boolean = false,
         onApplied: () -> Unit = {},
     ) {
         if (closed || centersPx.size != 52 || pointsXyt.size < 6 || pointsXyt.size % 3 != 0) return
@@ -406,8 +458,21 @@ internal class EnglishInputCoordinator(
             val top = decoded.firstOrNull()?.word?.takeIf { it.isNotEmpty() } ?: return@launch
             val liveBefore = editor.getTextBeforeCursor(64).orEmpty()
             val actualSpace = if (needsSwipeLeadingSpace(liveBefore)) " " else ""
-            editor.commitText(actualSpace + top)
-            swipeCommit = SwipeCommit(actualSpace, top, editor.cursorSelection()?.first)
+            val beforeCursor = editor.cursorSelection()?.first
+            val committedText = actualSpace + top
+            editor.commitText(committedText)
+            val postCursor = expectedPostCommitCursor(beforeCursor, committedText.length)
+            swipeCommit = SwipeCommit(actualSpace, top, postCursor)
+            pendingSwipeSpace = SwipeTrailingSpace(top, postCursor)
+            swipeTracker.onSwipeCommitted(
+                left = leftForLm,
+                committed = top,
+                candidates = decoded,
+                shiftMode = shiftMode,
+                quick = fromQuick,
+                centers = centersCopy,
+                points = pointsCopy,
+            )
             candidateRequest = id
             val rows = decoded.map { it.word }.distinct().take(8)
                 .mapIndexed { idx, candidate -> HandwritingCandidate(candidate, idx) }
@@ -448,7 +513,10 @@ internal class EnglishInputCoordinator(
             if (!canSelect(selected) || !cursorWordMatches(target)) { reset(); return false }
             val wasQuick = quick
             val replaced = editor.replaceWordAtCursor(target.before, target.after, selected)
-            if (replaced) editTracker.onCursorWordReplaced(target.left, target.before + target.after, selected, wasQuick)
+            if (replaced) {
+                editTracker.onCursorWordReplaced(target.left, target.before + target.after, selected, wasQuick)
+                swipeTracker.onCursorWordReplaced(target.left, target.before + target.after, selected)
+            }
             reset()
             return replaced
         }
@@ -456,10 +524,15 @@ internal class EnglishInputCoordinator(
             if(selected!=null && canSelect(selected)) {
                 activeSwipeCommit()?.let { record ->
                     val expected = record.prefixSpace + record.word
+                    val beforeCursor = editor.cursorSelection()?.first
                     val replaced = if (selected == record.word) true else {
                         editor.replaceTextBeforeCursor(expected, record.prefixSpace + selected)
                     }
+                    if (replaced) swipeTracker.onSwipeCandidateSelected(selected)
+                    val postCursor = if (selected == record.word) record.cursor
+                        else expectedPostCommitCursor(beforeCursor, selected.length - record.word.length)
                     reset()
+                    if (replaced) pendingSwipeSpace = SwipeTrailingSpace(selected, postCursor)
                     return replaced
                 }
                 val left=editor.getTextBeforeCursor(1).orEmpty()
@@ -529,6 +602,7 @@ internal class EnglishInputCoordinator(
             centers = originalCenters,
             points = evidence,
         )
+        swipeTracker.onWordCommittedAfterSwipe(episodeLeft, replacement)
         reset(cancelLookup = delayed == null, preserveContext = mayReconsider, preserveDisplay = hasUnifiedSuggestions); undo = record
         if(mayReconsider) contextWindow.boundary(original,replacement,delimiter,originalLeft,originalCenters,evidence,remember)
         if (delayed != null) {
@@ -576,7 +650,10 @@ internal class EnglishInputCoordinator(
             val expected = record.prefixSpace + record.word
             val deleted = editor.replaceTextBeforeCursor(expected, "")
             reset()
-            if (deleted) return true
+            if (deleted) {
+                swipeTracker.onSwipeDeleted()
+                return true
+            }
         }
         if (!quick && word.isNotEmpty()) {
             val nextWord = word.dropLast(1)
@@ -599,7 +676,7 @@ internal class EnglishInputCoordinator(
         resultWord = null; prediction = EnglishPrediction()
         if (!preserveDisplay) _candidates.value = emptyList()
         apostropheBase = null
-        suppress = false; undo = null; swipeCommit = null; safeStart = true
+        suppress = false; undo = null; swipeCommit = null; pendingSwipeSpace = null; safeStart = true
     }
 
     fun onSelectionChanged(newStart: Int, newEnd: Int, composingEnd: Int) {
@@ -624,6 +701,7 @@ internal class EnglishInputCoordinator(
                 _candidates.value = emptyList()
                 onCursorCandidates(emptyList())
             }
+            if (pendingSwipeSpace != null) activeSwipeTrailingSpace()
         }
     }
 
@@ -689,10 +767,11 @@ internal class EnglishInputCoordinator(
 
     fun flushAutocorrectEpisodes() {
         editTracker.onSessionFinished()
+        swipeTracker.onSessionFinished()
     }
 
     override fun close() {
-        closed=true;editTracker.onSessionFinished();reset()
+        closed=true;editTracker.onSessionFinished();swipeTracker.onSessionFinished();reset()
         // Closing an ONNX session must serialize with in-flight inference.
         scope.launch(worker) { (engine as? AutoCloseable)?.close() }.invokeOnCompletion { scope.cancel() }
     }
