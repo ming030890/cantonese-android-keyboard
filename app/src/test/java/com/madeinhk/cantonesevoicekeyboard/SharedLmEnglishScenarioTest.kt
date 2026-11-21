@@ -3,6 +3,7 @@ package com.madeinhk.cantonesevoicekeyboard
 import com.madeinhk.cantonesevoicekeyboard.english.SharedLmEnglishEngine
 import com.madeinhk.cantonesevoicekeyboard.english.EnglishCandidate
 import com.madeinhk.cantonesevoicekeyboard.english.EnglishPrediction
+import com.madeinhk.cantonesevoicekeyboard.english.NativeSharedSuggestions
 import com.madeinhk.cantonesevoicekeyboard.quick.NativeQuickEngine
 import com.madeinhk.cantonesevoicekeyboard.ui.keyboard.*
 import org.junit.Assert.*
@@ -712,6 +713,37 @@ class SharedLmEnglishScenarioTest {
                 val candidates = s.snapshot().quickCandidates
                 assertTrue("Expected non-empty candidates for df", candidates.isNotEmpty())
                 assertTrue("Expected Chinese candidates for df", candidates.any { c -> c.text.any { it.code in 0x4e00..0x9fff } })
+            }
+        }
+    }
+
+    @Test fun unifiedQuickFixesTwoLetterTyposAndOovWordsWithoutLazyEngine() {
+        val library = System.getProperty("english.native.library")
+        assumeNotNull("Actual JNI requires -PenglishNativeLibrary", library)
+        System.load(requireNotNull(library))
+        // Repro production Quick layout where unifiedEngine is active and lazy `engine` is still null:
+        // 2-letter typos overlapping Quick Chinese codes (e.g. "ut") and OOV/split words must autocorrect.
+        val cases = listOf(
+            Triple("Try repro and fix ", "ut", "!") to "Try repro and fix it!",
+            Triple("See, ", "ut", " ") to "See, it ",
+            Triple("If i type fast ", "enoigh", ",") to "If i type fast enough,",
+            Triple("could that be ", "youbhave", " ") to "could that be you have ",
+        )
+        for ((input, expected) in cases) {
+            val (left, typed, boundary) = input
+            val quick = NativeQuickEngine.fromAssets(read = { File("src/main/assets/$it").readBytes() })
+            KeyboardScenario(
+                initialText = left,
+                initialMode = KeyboardInputMode.Quick,
+                quickEngine = quick,
+                englishEngine = null,
+                unifiedEngine = NativeSharedSuggestions(quick::englishContextHandle),
+            ).use { s ->
+                s.start()
+                s.type(typed)
+                if (boundary == " ") s.press(KeyboardKeyKind.Space)
+                else s.press(KeyboardKeyKind.Text, boundary)
+                assertEquals("Quick unified mode must fix $typed$boundary", expected, s.editor.text)
             }
         }
     }

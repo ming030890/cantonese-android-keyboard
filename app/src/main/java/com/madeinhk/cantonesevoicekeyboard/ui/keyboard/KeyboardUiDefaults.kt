@@ -31,6 +31,7 @@ object KeyboardUiDefaults {
     val ToolbarIconSpacing = 8.dp
     val StandardKeyCornerRadius = 6.dp
     val StandardKeyFontSize = 26.sp
+    val CandidateFontSize = 20.sp
     val VoiceRecordTouchSize = 72.dp
     val VoiceRecordVisualSize = 64.dp
     val VoiceRecordIconSize = 32.dp

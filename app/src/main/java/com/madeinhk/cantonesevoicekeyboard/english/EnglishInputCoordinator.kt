@@ -557,7 +557,8 @@ internal class EnglishInputCoordinator(
         // Chinese code must not veto their casing while the unified backend
         // operates without loading a separate English engine instance.
         val caseOnly = source.correction?.let { it != original && it.equals(original, ignoreCase = true) } == true
-        val allowEnglishDecision=!chineseMatch || engine?.allowsQuickCodeCorrections==true || caseOnly
+        val allowEnglishDecision=!chineseMatch || unifiedEngine?.allowsQuickCodeCorrections==true ||
+            engine?.allowsQuickCodeCorrections==true || caseOnly
         val proposedCorrection = source.correction?.let { automaticWord(it, original) + quote }
         val replacement = selected ?: if (allowCorrection && !suppress && allowEnglishDecision && eligible() && currentResult)
             proposedCorrection ?: original else original

@@ -330,7 +330,7 @@ private fun ToolbarCandidateVisual(
     }
 }
 
-private fun candidateFontSize(text: String) = if (text.length > 3 && text.all { it.code < 128 }) 18.sp else 22.sp
+internal fun candidateFontSize(text: String) = KeyboardUiDefaults.CandidateFontSize
 
 @Composable
 internal fun ToolbarIconVisual(

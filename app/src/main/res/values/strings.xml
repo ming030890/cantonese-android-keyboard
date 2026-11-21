@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">烏龜鍵盤 － 廣東話</string>
-    <string name="keyboard_name">烏龜鍵盤 － 廣東話</string>
+    <string name="app_name">Turtle Keyboard</string>
+    <string name="keyboard_name">Turtle Keyboard</string>
     <string name="subtype_english_hk">English (Hong Kong)</string>
 
     <!-- Setup Main Screen Strings -->

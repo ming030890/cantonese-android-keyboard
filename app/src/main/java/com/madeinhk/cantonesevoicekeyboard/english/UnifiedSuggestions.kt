@@ -24,6 +24,7 @@ internal interface UnifiedSuggestionEngine {
     fun preview(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
                 englishEnabled: Boolean): JoinedSuggestions = error("Preview unavailable")
     val supportsIndependentBoundary: Boolean get() = false
+    val allowsQuickCodeCorrections: Boolean get() = true
     fun newRequest(): SuggestionRequest
     fun boundary(request: SuggestionRequest, code: String, left: String): EnglishPrediction =
         error("Independent boundary inference unavailable")

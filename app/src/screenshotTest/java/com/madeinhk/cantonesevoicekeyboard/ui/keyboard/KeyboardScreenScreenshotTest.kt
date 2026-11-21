@@ -566,6 +566,45 @@ fun KeyboardScreenSwipeTrailScreenshot() {
     }
 }
 
+@PreviewTest
+@Preview(
+    name = "Keyboard consistent candidate chip sizes",
+    showBackground = true,
+    backgroundColor = 0xFF0D1117,
+    widthDp = 412,
+    heightDp = KeyboardUiDefaults.KeyboardSurfaceHeightDp
+)
+@Composable
+fun KeyboardScreenConsistentCandidateChipSizesScreenshot() {
+    KeyboardScreenScreenshotContent(
+        state = KeyboardUiState.Idle,
+        inputMode = KeyboardInputMode.Quick,
+        candidates = listOf("ut", "it", "into", "don’t", "你", "enough").mapIndexed { index, text ->
+            HandwritingCandidate(text, index)
+        },
+    )
+}
+
+@PreviewTest
+@Preview(
+    name = "Keyboard consistent candidate chip sizes dark",
+    showBackground = true,
+    backgroundColor = 0xFF0D1117,
+    widthDp = 412,
+    heightDp = KeyboardUiDefaults.KeyboardSurfaceHeightDp
+)
+@Composable
+fun KeyboardScreenConsistentCandidateChipSizesDarkScreenshot() {
+    KeyboardScreenScreenshotContent(
+        state = KeyboardUiState.Idle,
+        inputMode = KeyboardInputMode.AlphaNum,
+        darkTheme = true,
+        candidates = listOf("the", "that", "you have", "it", "enough").mapIndexed { index, text ->
+            HandwritingCandidate(text, index)
+        },
+    )
+}
+
 @Composable
 private fun KeyboardScreenScreenshotContent(
     state: KeyboardUiState,
@@ -609,6 +648,7 @@ private fun KeyboardScreenScreenshotContent(
             handwritingCandidates = MutableStateFlow(candidates),
             handwritingComposing = MutableStateFlow(handwritingComposing),
             quickCandidates = MutableStateFlow(candidates),
+            englishCandidates = MutableStateFlow(candidates),
             handwritingRecognizing = MutableStateFlow(handwritingRecognizing),
             handwritingError = MutableStateFlow(handwritingError),
             handwritingSession = MutableStateFlow(0L),

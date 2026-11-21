@@ -228,6 +228,12 @@ class KeyboardInputTest {
             textCandidatePages(listOf(800.dp), 220.dp))
     }
 
+    @Test fun candidateChipsUseConsistentFontSizeAcrossScriptsAndWordLengths() {
+        val samples = listOf("a", "ut", "the", "that", "enough", "problems", "don’t", "you have", "你", "兒歌")
+        val sizes = samples.map(::candidateFontSize).distinct()
+        assertEquals("All candidate chips must share one consistent font size", listOf(KeyboardUiDefaults.CandidateFontSize), sizes)
+    }
+
     @Test
     fun candidateKeysRemovedWhenRecognitionReturnsFewerResults() {
         val registry = KeyboardKeyRegistry()
