@@ -185,6 +185,69 @@ class FilterUserEpisodesTest(unittest.TestCase):
         self.assertEqual([e["target"] for e in cleaned], ["UX"])
         self.assertEqual(len(rejected), 3)
 
+    def test_keeps_adjacent_five_letter_and_space_split_and_drops_quick_and_bare_contractions(self) -> None:
+        episodes = [
+            # 5-letter 3-adjacent-edit typos should be kept
+            {
+                "signal": "backspace_retype_repair",
+                "left": "What to ",
+                "typed": "vrknf",
+                "auto_committed": "vrknf",
+                "target": "bring",
+                "centers": [0.0] * 52,
+                "points": [0.0] * 10,
+            },
+            # Multi-word space-split repair should be kept
+            {
+                "signal": "cursor_inspect_repair",
+                "left": "I ",
+                "typed": "finallybuild",
+                "auto_committed": "finallybuild",
+                "target": "finally build",
+            },
+            # Quick 2-letter code repair (ri is not in COMMON_TWO_LETTER_WORDS) should be rejected
+            {
+                "signal": "backspace_retype_repair",
+                "left": "簡接叫我收",
+                "typed": "rm",
+                "auto_committed": "rm",
+                "target": "ri",
+            },
+            # Bare contraction and obscure 3-letter non-CNG word in unchallenged_keep should be rejected
+            {
+                "signal": "unchallenged_keep",
+                "left": "It ",
+                "typed": "wont",
+                "auto_committed": "wont",
+                "target": "wont",
+            },
+            {
+                "signal": "unchallenged_keep",
+                "left": "classifier ",
+                "typed": "fro",
+                "auto_committed": "fro",
+                "target": "fro",
+            },
+            # Partial-word reconstruction clears misaligned touch points
+            {
+                "signal": "backspace_retype_repair",
+                "left": "Should h",
+                "typed": "ace",
+                "auto_committed": "ace",
+                "target": "ave",
+                "centers": [0.0] * 52,
+                "points": [0.0] * 6,
+            },
+        ]
+        cleaned, rejected, _ = fue.filter_episodes(episodes)
+        kept = {(e["typed"], e["target"]): e for e in cleaned}
+        self.assertIn(("vrknf", "bring"), kept)
+        self.assertTrue(kept[("vrknf", "bring")]["touch_valid"])
+        self.assertIn(("finallybuild", "finally build"), kept)
+        self.assertIn(("hace", "have"), kept)
+        self.assertFalse(kept[("hace", "have")]["touch_valid"])
+        self.assertEqual(len(rejected), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

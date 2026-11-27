@@ -236,8 +236,18 @@ def is_plausible_typo_or_prefix(
             diffs = [(ca, cb) for ca, cb in zip(a, b) if ca != cb]
             return len(diffs) == 2 and all(qwerty_adjacent(ca, cb) for ca, cb in diffs)
         return False
-    if min_len <= 5:
+    if min_len <= 4:
         return d <= 2
+    if min_len == 5:
+        if d <= 2:
+            return True
+        # For 5-letter equal-length words at edit distance 3, allow strictly
+        # QWERTY-adjacent key slips (e.g. vrknf->bring, hbtik->until, duekd->field,
+        # iboit->input) while rejecting unrelated mind-change rewrites.
+        if d == 3 and len(a) == len(b) == 5:
+            diffs = [(ca, cb) for ca, cb in zip(a, b) if ca != cb]
+            return len(diffs) == 3 and all(qwerty_adjacent(ca, cb) for ca, cb in diffs)
+        return False
     return d <= 3
 
 
@@ -325,23 +335,47 @@ def _is_valid_ascii_word(word: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z]+(?:'[A-Za-z]+)?", w))
 
 
+def _is_verified_single_word(
+    word: str,
+    typed: str,
+    verified_vocab: set[str],
+    scowl_words: set[str],
+) -> tuple[bool, str | None]:
+    norm_t = word.lower().replace("’", "'")
+    norm_typed = typed.lower().replace("’", "'")
+    if not _is_valid_ascii_word(word):
+        return False, f"target_non_ascii_word:{word}"
+    if norm_t not in verified_vocab:
+        return False, f"target_not_in_vocab:{word}"
+    if len(norm_t) == 2 and norm_t not in COMMON_TWO_LETTER_WORDS:
+        return False, f"target_obscure_two_letter:{word}"
+    if word.isupper() and len(word) >= 2 and norm_t not in scowl_words:
+        return False, f"target_non_scowl_acronym:{word}"
+    if norm_t in BARE_CONTRACTION_FORMS and norm_typed != norm_t:
+        return False, f"target_bare_contraction_typo:{word}"
+    return True, None
+
+
 def _is_verified_repair_target(
     target: str,
     typed: str,
     verified_vocab: set[str],
     scowl_words: set[str],
 ) -> tuple[bool, str | None]:
-    norm_t = target.lower().replace("’", "'")
-    norm_typed = typed.lower().replace("’", "'")
-    if not _is_valid_ascii_word(target):
+    # Support multi-word space-split repairs (e.g. 'ibfinally' -> 'I finally',
+    # 'finallybuild' -> 'finally build') when every token is verified and the
+    # edit distance is small.
+    if " " in target:
+        parts = target.split(" ")
+        if 2 <= len(parts) <= 3 and all(parts):
+            for part in parts:
+                ok, err = _is_verified_single_word(part, typed, verified_vocab, scowl_words)
+                if not ok:
+                    return False, err
+            if osa_distance(typed, target) <= 3 and len(typed) >= 4:
+                return True, None
         return False, f"target_non_ascii_word:{target}"
-    if norm_t not in verified_vocab:
-        return False, f"target_not_in_vocab:{target}"
-    if target.isupper() and len(target) >= 2 and norm_t not in scowl_words:
-        return False, f"target_non_scowl_acronym:{target}"
-    if norm_t in BARE_CONTRACTION_FORMS and norm_typed != norm_t:
-        return False, f"target_bare_contraction_typo:{target}"
-    return True, None
+    return _is_verified_single_word(target, typed, verified_vocab, scowl_words)
 
 
 def filter_episodes(
@@ -403,6 +437,9 @@ def filter_episodes(
             ep["typed"] = word_prefix + raw_typed
             ep["auto_committed"] = word_prefix + raw_auto
             ep["target"] = word_prefix + raw_target
+            # Partial-word reconstruction invalidates tap-to-character alignment.
+            if "points" in ep:
+                ep["points"] = []
             ep["filter_note"] = f"reconstructed_prefix:{word_prefix}"
             stats["reconstructed_partial_word"] += 1
 
@@ -522,6 +559,20 @@ def filter_episodes(
                     target = future_word
                     ok_target, target_err = True, None
                     stats["recovered_chained_repair"] += 1
+                    # If the recovered final word equals auto_committed, the user kept
+                    # the autocorrection (e.g. punctuation-boundary undo).
+                    if (
+                        sig in {"undo_then_edit", "undo_keep_literal"}
+                        and target.lower() == auto_c.lower()
+                        and typed.lower() != target.lower()
+                    ):
+                        ep["signal"] = "accepted_correction"
+                        ep["filter_note"] = "reclassified_punctuation_undo_to_accepted"
+                        sig = "accepted_correction"
+                        stats["reclassified_punctuation_undo"] += 1
+                        cleaned.append(ep)
+                        stats["kept_clean_accepted"] += 1
+                        continue
 
             # Reject if user selected a candidate or repaired, then immediately overwrote it
             next_left_0 = str(episodes[i + 1].get("left", "")) if i + 1 < len(episodes) else ""
@@ -630,7 +681,9 @@ def filter_episodes(
         if sig == "unchallenged_keep":
             # Filter 6: Drop unchallenged_keep if the word is an unknown typo (rather than
             # guessing an ambiguous target), an obscure 2-letter abbreviation (overwhelmingly
-            # unfixed typos like 'ir', 'ut', 'ww', 'th', 'ro', 'od'), or was later edited.
+            # unfixed typos like 'ir', 'ut', 'ww', 'th', 'ro', 'od'), a bare contraction
+            # (e.g. 'wont', 'dont'), an obscure <=3-letter non-CNG word (e.g. 'fro', 'dix',
+            # 'blu', 'tha'), or was later edited.
             if target_norm not in verified_vocab:
                 ep["reject_reason"] = f"unchallenged_unknown_typo:{target}"
                 rejected.append(ep)
@@ -638,6 +691,16 @@ def filter_episodes(
                 continue
             if len(target_norm) == 2 and target_norm not in COMMON_TWO_LETTER_WORDS:
                 ep["reject_reason"] = f"unchallenged_obscure_two_letter:{target}"
+                rejected.append(ep)
+                stats["rejected_unchallenged_typo"] += 1
+                continue
+            if target_norm in BARE_CONTRACTION_FORMS:
+                ep["reject_reason"] = f"unchallenged_bare_contraction:{target}"
+                rejected.append(ep)
+                stats["rejected_unchallenged_typo"] += 1
+                continue
+            if len(target_norm) <= 3 and target_norm not in cng_spellings:
+                ep["reject_reason"] = f"unchallenged_obscure_short_word:{target}"
                 rejected.append(ep)
                 stats["rejected_unchallenged_typo"] += 1
                 continue
@@ -649,12 +712,30 @@ def filter_episodes(
             cleaned.append(ep)
             stats["kept_clean_unchallenged"] += 1
 
+    import math
+
     for ep in cleaned:
         b_left = extract_bounded_left(str(ep.get("left", "")))
         ep["bounded_left"] = b_left
         ep["bounded_sentence_start"] = b_left.strip() == ""
-        ep["target_in_cng_vocab"] = (
-            str(ep.get("target", "")).lower().replace("’", "'") in cng_spellings
+        t_norm = str(ep.get("target", "")).lower().replace("’", "'")
+        ep["target_in_cng_vocab"] = all(tok in cng_spellings for tok in t_norm.split(" "))
+        pts = ep.get("points") or []
+        ctrs = ep.get("centers") or []
+        typed_str = str(ep.get("typed", ""))
+        ep["touch_valid"] = (
+            isinstance(ctrs, list)
+            and len(ctrs) == 52
+            and isinstance(pts, list)
+            and len(pts) == 2 * len(typed_str)
+            and len(typed_str) > 0
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in ctrs)
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in pts)
+        )
+        ep["is_completion_tap"] = (
+            ep.get("signal") == "candidate_selected"
+            and len(t_norm) - len(typed_str) >= 2
+            and " " not in t_norm
         )
 
     return cleaned, rejected, dict(stats)

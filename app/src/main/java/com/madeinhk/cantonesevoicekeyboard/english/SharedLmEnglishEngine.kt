@@ -15,19 +15,7 @@ internal class SharedLmEnglishEngine(
         check(order.sorted() == words.indices.toList())
         order.map(words::get)
     },
-    private val suggest: (Long, String, String) -> EnglishPrediction = { handle, left, typed ->
-        val result=JSONObject(checkNotNull(nativeSuggest(handle,left,typed)))
-        val rows=result.getJSONArray("candidates")
-        val candidates=(0 until rows.length()).map { i ->
-            val row=rows.getJSONObject(i)
-            val edits=row.getInt("edits")
-            EnglishCandidate(row.getString("word"),row.getDouble("score"),2.0*edits,
-                edits,row.getInt("completedChars"))
-        }
-        EnglishPrediction(candidates=candidates,
-            correction=if(result.isNull("correction")) null else result.getString("correction"),
-            known=result.getBoolean("known"),replaceBefore=typed.length,reason="shared_lm_spelling")
-    },
+    private val suggest: ((Long, String, String) -> EnglishPrediction)? = null,
     private val swipeDecode: (Long, String, FloatArray, FloatArray, Int) -> List<EnglishCandidate> = { handle, left, centers, points, shiftMode ->
         val rows = JSONArray(checkNotNull(nativeSwipe(handle, left, centers, points, shiftMode)))
         (0 until rows.length()).map { i ->
@@ -51,7 +39,29 @@ internal class SharedLmEnglishEngine(
 
     override fun predictObserved(word: String, centers: FloatArray, points: FloatArray, left: String, right: String): EnglishPrediction {
         if (word.isEmpty()) return EnglishPrediction(reason = "shared_lm_completion")
-        val result=suggest(contextHandle(),left,word)
+        val handle = contextHandle()
+        val result = suggest?.invoke(handle, left, word) ?: run {
+            val json = JSONObject(checkNotNull(nativeSuggest(handle, left, word, centers, points)))
+            val rows = json.getJSONArray("candidates")
+            val parsed = (0 until rows.length()).map { i ->
+                val row = rows.getJSONObject(i)
+                val edits = row.getInt("edits")
+                EnglishCandidate(
+                    row.getString("word"),
+                    row.getDouble("score"),
+                    2.0 * edits,
+                    edits,
+                    row.getInt("completedChars"),
+                )
+            }
+            EnglishPrediction(
+                candidates = parsed,
+                correction = if (json.isNull("correction")) null else json.getString("correction"),
+                known = json.getBoolean("known"),
+                replaceBefore = word.length,
+                reason = "shared_lm_spelling",
+            )
+        }
         val candidates=result.candidates.filter { it.word != word }
             .distinctBy { it.word.lowercase(java.util.Locale.ROOT) }
         return result.copy(candidates=candidates,
@@ -66,7 +76,7 @@ internal class SharedLmEnglishEngine(
         swipeDecode(contextHandle(), left, centers, points, shiftMode)
 
     companion object {
-        @JvmStatic private external fun nativeSuggest(handle: Long, left: String, typed: String): String?
+        @JvmStatic private external fun nativeSuggest(handle: Long, left: String, typed: String, centers: FloatArray, points: FloatArray): String?
         @JvmStatic private external fun nativeComplete(handle: Long, left: String, prefix: String): Array<String>?
         @JvmStatic private external fun nativeRank(handle: Long, left: String, right: String, words: Array<String>, observed: String): String?
         @JvmStatic private external fun nativeSwipe(handle: Long, left: String, centers: FloatArray, points: FloatArray, shiftMode: Int): String?

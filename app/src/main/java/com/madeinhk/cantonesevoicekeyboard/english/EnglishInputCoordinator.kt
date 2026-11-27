@@ -49,6 +49,7 @@ internal class EnglishInputCoordinator(
     private var apostropheBase: Pair<String, EnglishPrediction>? = null
     private var centers = FloatArray(0)
     private val taps = mutableListOf<EnglishTouchEvidence?>()
+    private var pendingQuickTouch: EnglishTouchEvidence? = null
     private var suppress = false
     private var safeStart = true
     private var closed = false
@@ -79,6 +80,10 @@ internal class EnglishInputCoordinator(
     private val _candidates = MutableStateFlow<List<HandwritingCandidate>>(emptyList())
     val candidates = _candidates.asStateFlow()
 
+    fun prepareQuickTouch(evidence: EnglishTouchEvidence?) {
+        pendingQuickTouch = evidence
+    }
+
     fun attachQuick(quick: QuickInputCoordinator) {
         if (unifiedEngine == null) return
         joinedQuick = quick
@@ -92,7 +97,8 @@ internal class EnglishInputCoordinator(
                 undo = null
                 if (word.isEmpty()) safeStart = safeWordStart(input.left)
             }
-            update(input.code, null)
+            val evidence = pendingQuickTouch.also { pendingQuickTouch = null }
+            update(input.code, evidence)
         }
     }
 
@@ -119,11 +125,16 @@ internal class EnglishInputCoordinator(
         val token = backend.newRequest()
         nativeRequest = token
         val allowEnglish = if (input != null) quickEnglishEnabled() && eligible() else eligible()
+        val geometry = centers.copyOf()
+        val points = FloatArray(text.length * 2) { Float.NaN }
+        taps.forEachIndexed { i, tap ->
+            if (i < text.length) tap?.let { points[i * 2] = it.x; points[i * 2 + 1] = it.y }
+        }
         var joined: JoinedSuggestions? = null
         val lookup = scope.async(worker) {
             try {
                 token.ensureActive()
-                val result = backend.compose(token, input?.version ?: 0, text, left, right, allowEnglish)
+                val result = backend.compose(token, input?.version ?: 0, text, left, right, allowEnglish, geometry, points)
                 token.ensureActive()
                 joined = result
                 result.english
@@ -140,7 +151,7 @@ internal class EnglishInputCoordinator(
             val preview = scope.async(previewWorker) {
                 try {
                     previewToken.ensureActive()
-                    backend.preview(previewToken, input?.version ?: 0, text, left, right, allowEnglish)
+                    backend.preview(previewToken, input?.version ?: 0, text, left, right, allowEnglish, geometry, points)
                         .also { previewToken.ensureActive() }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) { previewToken.ensureActive(); onError(error); null }
@@ -196,13 +207,18 @@ internal class EnglishInputCoordinator(
             // Cancel that work and use its independent native state and worker.
             val left = quickSnapshot?.takeIf { quick && it.code == text }?.left
                 ?: editor.getTextBeforeCursor(512).orEmpty().removeSuffix(text)
+            val geometry = centers.copyOf()
+            val points = FloatArray(text.length * 2) { Float.NaN }
+            taps.forEachIndexed { i, tap ->
+                if (i < text.length) tap?.let { points[i * 2] = it.x; points[i * 2 + 1] = it.y }
+            }
             cancelSuggestionWork()
             val token = backend.newRequest()
             nativeRequest = token
             val lookup = scope.async(boundaryWorker) {
                 try {
                     token.ensureActive()
-                    backend.boundary(token, text, left).also { token.ensureActive() }
+                    backend.boundary(token, text, left, geometry, points).also { token.ensureActive() }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) { token.ensureActive(); onError(error); null }
                 finally { token.close() }

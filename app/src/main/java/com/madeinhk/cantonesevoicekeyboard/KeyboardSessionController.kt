@@ -636,12 +636,13 @@ internal class KeyboardSessionController(
             quickSwipeAutoSpaceInserted = english?.consumePendingSwipeSpace() == true
         }
         if (english?.inspectingWord == true || english?.hasSwipeCandidates == true) english.reset()
+        val evidence = pendingTouch.also { pendingTouch = null }
+        if (autocorrectActive(KeyboardInputMode.Quick)) english?.prepareQuickTouch(evidence)
         quick.onKey(typed)
         if (_shiftState.value == ShiftState.Shifted) {
             _shiftState.value = ShiftState.Off
             manualShift = false
         }
-        val evidence = pendingTouch.also { pendingTouch = null }
         if (autocorrectActive(KeyboardInputMode.Quick)) english?.observeQuick(quick.getComposingText(), evidence)
         refreshPunctuation()
         refreshAutoCapitalization()

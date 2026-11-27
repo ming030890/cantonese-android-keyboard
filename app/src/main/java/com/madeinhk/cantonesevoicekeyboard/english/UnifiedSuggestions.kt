@@ -23,13 +23,22 @@ internal interface UnifiedSuggestionEngine {
     val supportsPreview: Boolean get() = false
     fun preview(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
                 englishEnabled: Boolean): JoinedSuggestions = error("Preview unavailable")
+    fun preview(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
+                englishEnabled: Boolean, centers: FloatArray, points: FloatArray): JoinedSuggestions =
+        preview(request, version, code, left, right, englishEnabled)
     val supportsIndependentBoundary: Boolean get() = false
     val allowsQuickCodeCorrections: Boolean get() = true
     fun newRequest(): SuggestionRequest
     fun boundary(request: SuggestionRequest, code: String, left: String): EnglishPrediction =
         error("Independent boundary inference unavailable")
+    fun boundary(request: SuggestionRequest, code: String, left: String,
+                 centers: FloatArray, points: FloatArray): EnglishPrediction =
+        boundary(request, code, left)
     fun compose(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
                 englishEnabled: Boolean): JoinedSuggestions
+    fun compose(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
+                englishEnabled: Boolean, centers: FloatArray, points: FloatArray): JoinedSuggestions =
+        compose(request, version, code, left, right, englishEnabled)
 }
 
 /** Cancellation uses a separate native registry; it never takes an inference lock. */
@@ -48,39 +57,51 @@ internal class NativeSuggestionRequest : SuggestionRequest {
 internal class NativeSharedSuggestions(private val contextHandle: () -> Long) : UnifiedSuggestionEngine {
     override val supportsPreview = true
     override fun preview(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
-                         englishEnabled: Boolean): JoinedSuggestions {
+                         englishEnabled: Boolean): JoinedSuggestions =
+        preview(request, version, code, left, right, englishEnabled, FloatArray(0), FloatArray(0))
+    override fun preview(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
+                         englishEnabled: Boolean, centers: FloatArray, points: FloatArray): JoinedSuggestions {
         request.ensureActive()
         val json = try {
-            nativePreview(contextHandle(), (request as NativeSuggestionRequest).id, version, code, left, right, englishEnabled)
+            nativePreview(contextHandle(), (request as NativeSuggestionRequest).id, version, code, left, right, englishEnabled, centers, points)
         } catch (error: Exception) { request.ensureActive(); throw error }
         request.ensureActive()
         return parseJoinedSuggestions(JSONObject(checkNotNull(json)), code)
     }
     override val supportsIndependentBoundary = true
     override fun newRequest() = NativeSuggestionRequest()
-    override fun boundary(request: SuggestionRequest, code: String, left: String): EnglishPrediction {
+    override fun boundary(request: SuggestionRequest, code: String, left: String): EnglishPrediction =
+        boundary(request, code, left, FloatArray(0), FloatArray(0))
+    override fun boundary(request: SuggestionRequest, code: String, left: String,
+                          centers: FloatArray, points: FloatArray): EnglishPrediction {
         request.ensureActive()
         val json = try {
-            nativeBoundary(contextHandle(), (request as NativeSuggestionRequest).id, code, left)
+            nativeBoundary(contextHandle(), (request as NativeSuggestionRequest).id, code, left, centers, points)
         } catch (error: Exception) { request.ensureActive(); throw error }
         request.ensureActive()
         return parseSharedPrediction(JSONObject(checkNotNull(json)), code)
     }
     override fun compose(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
-                         englishEnabled: Boolean): JoinedSuggestions {
+                         englishEnabled: Boolean): JoinedSuggestions =
+        compose(request, version, code, left, right, englishEnabled, FloatArray(0), FloatArray(0))
+    override fun compose(request: SuggestionRequest, version: Int, code: String, left: String, right: String,
+                         englishEnabled: Boolean, centers: FloatArray, points: FloatArray): JoinedSuggestions {
         request.ensureActive()
         val json = try {
-            nativeCompose(contextHandle(), (request as NativeSuggestionRequest).id, version, code, left, right, englishEnabled)
+            nativeCompose(contextHandle(), (request as NativeSuggestionRequest).id, version, code, left, right, englishEnabled, centers, points)
         } catch (error: Exception) { request.ensureActive(); throw error }
         request.ensureActive()
         return parseJoinedSuggestions(JSONObject(checkNotNull(json)), code)
     }
     companion object {
         @JvmStatic private external fun nativePreview(handle: Long, request: Long, version: Int, code: String,
-                                                      left: String, right: String, englishEnabled: Boolean): String?
-        @JvmStatic private external fun nativeBoundary(handle: Long, request: Long, code: String, left: String): String?
+                                                      left: String, right: String, englishEnabled: Boolean,
+                                                      centers: FloatArray, points: FloatArray): String?
+        @JvmStatic private external fun nativeBoundary(handle: Long, request: Long, code: String, left: String,
+                                                       centers: FloatArray, points: FloatArray): String?
         @JvmStatic private external fun nativeCompose(handle: Long, request: Long, version: Int, code: String,
-                                                      left: String, right: String, englishEnabled: Boolean): String?
+                                                      left: String, right: String, englishEnabled: Boolean,
+                                                      centers: FloatArray, points: FloatArray): String?
     }
 }
 

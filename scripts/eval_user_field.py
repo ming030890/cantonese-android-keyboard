@@ -35,11 +35,15 @@ def score(cases: list[dict[str, Any]], outputs: list[dict[str, Any]]) -> dict[st
     tp = fp = fn = clean_total = clean_damaged = typo_total = 0
     top1_hits = top8_hits = 0
     repair_total = repair_fixed = repair_top1 = 0
+    comp_tap_total = comp_tap_top3 = comp_tap_top8 = 0
     clean_damage_examples: list[dict[str, Any]] = []
     missed_repairs: list[dict[str, Any]] = []
     wrong_typo_edits: list[dict[str, Any]] = []
+    latencies_ms: list[float] = []
 
     for c, o in zip(cases, outputs, strict=True):
+        if "elapsedMicros" in o:
+            latencies_ms.append(float(o["elapsedMicros"]) / 1000.0)
         typed = norm(c["typed"])
         target = norm(c["target"])
         corr = norm(o.get("correction"))
@@ -48,6 +52,16 @@ def score(cases: list[dict[str, Any]], outputs: list[dict[str, Any]]) -> dict[st
         is_typo = typed != target
         sig = str(c.get("signal", ""))
         cands = [norm(x.get("word")) for x in o.get("candidates", [])]
+
+        # Mid-word prefix completion taps (candidate_selected with len(target)-len(typed)>=2)
+        # are evaluated on candidate strip recall rather than space auto-commit.
+        if c.get("is_completion_tap"):
+            comp_tap_total += 1
+            if target in cands[:3]:
+                comp_tap_top3 += 1
+            if target in cands[:8]:
+                comp_tap_top8 += 1
+            continue
 
         if is_typo:
             typo_total += 1
@@ -90,8 +104,11 @@ def score(cases: list[dict[str, Any]], outputs: list[dict[str, Any]]) -> dict[st
 
     prec = tp / (tp + fp) if (tp + fp) > 0 else 1.0
     rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    lat_sorted = sorted(latencies_ms)
+    med_ms = lat_sorted[len(lat_sorted) // 2] if lat_sorted else 0.0
+    p95_ms = lat_sorted[int(0.95 * (len(lat_sorted) - 1))] if lat_sorted else 0.0
     return {
-        "cases": len(cases),
+        "cases": typo_total + clean_total,
         "typos": typo_total,
         "clean": clean_total,
         "tp": tp,
@@ -107,6 +124,11 @@ def score(cases: list[dict[str, Any]], outputs: list[dict[str, Any]]) -> dict[st
         "explicit_repairs_total": repair_total,
         "explicit_repairs_fixed": repair_fixed,
         "explicit_repairs_top1": repair_top1,
+        "completion_taps_total": comp_tap_total,
+        "completion_taps_top3": comp_tap_top3,
+        "completion_taps_top8": comp_tap_top8,
+        "median_ms": round(med_ms, 3),
+        "p95_ms": round(p95_ms, 3),
         "clean_damage_examples": clean_damage_examples,
         "wrong_typo_edits": wrong_typo_edits,
         "missed_repairs": missed_repairs,
@@ -118,14 +140,19 @@ def main() -> None:
     p.add_argument("--eval", type=Path, default=DEFAULT_EVAL)
     p.add_argument("--probe", type=Path, default=DEFAULT_PROBE)
     p.add_argument("--model", type=Path, default=DEFAULT_MODEL)
+    p.add_argument("--with-touch", action="store_true", help="Pass recorded touch centers+points when touch_valid.")
     p.add_argument("--output", type=Path, default=None)
     args = p.parse_args()
 
     cases = [json.loads(l) for l in args.eval.read_text(encoding="utf-8").splitlines() if l.strip()]
-    reqs = "".join(
-        json.dumps({"left": c["left"], "typed": c["typed"], "spelling_limit": 8}, ensure_ascii=False) + "\n"
-        for c in cases
-    )
+    req_lines = []
+    for c in cases:
+        req: dict[str, Any] = {"left": c["left"], "typed": c["typed"], "spelling_limit": 8, "timing": True}
+        if args.with_touch and c.get("touch_valid", True) and c.get("centers") and c.get("points") and len(c["points"]) == 2 * len(c["typed"]):
+            req["centers"] = c["centers"]
+            req["points"] = c["points"]
+        req_lines.append(json.dumps(req, ensure_ascii=False))
+    reqs = "\n".join(req_lines) + "\n"
     proc = subprocess.run(
         [str(args.probe), str(args.model)],
         input=reqs,
