@@ -137,7 +137,7 @@ def verify_package(project, package, app_build_dir=None):
             check(archive,prefix+'lib/arm64-v8a/'+library,stripped)
         packs=[]
         if bundle:
-            for letter in 'abcd':
+            for letter in 'abc':
                 name='model_pack_'+letter
                 entries=[n for n in archive.namelist() if n.startswith(name+'/assets/') and n.endswith('.safetensors')]
                 if not entries:raise ValueError('Missing asset pack: '+name)

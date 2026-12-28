@@ -23,9 +23,8 @@ class ModelDownloadStatusTest {
 
     @Test fun progressIncludesCompletedPacks() {
         val result = ModelAssetPack.combineStates(states(
-            AssetPackStatus.COMPLETED, AssetPackStatus.DOWNLOADING, AssetPackStatus.DOWNLOADING,
-            AssetPackStatus.DOWNLOADING))
-        assertEquals(ModelDownloadStatus.Downloading(250, 400), result)
+            AssetPackStatus.COMPLETED, AssetPackStatus.DOWNLOADING, AssetPackStatus.DOWNLOADING))
+        assertEquals(ModelDownloadStatus.Downloading(200, 300), result)
     }
 
     private fun states(vararg statuses: Int): Map<String, AssetPackState> =

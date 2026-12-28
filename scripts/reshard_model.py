@@ -100,23 +100,32 @@ def partition_shards(tensors, limit, num_packs):
             f"Encoder total size ({enc_total / 1024 / 1024:.1f} MiB) exceeds shard limit ({limit / 1024 / 1024} MiB)"
         )
 
+    sorted_enc = sorted(encoder_tensors.items(), key=lambda kv: kv[0])
     sorted_dec = sorted(decoder_tensors.items(), key=lambda kv: decoder_order_key(kv[0]))
+    all_ordered = sorted_enc + sorted_dec
 
-    max_dec_packs = num_packs - 1
-    dec_shards = [{} for _ in range(max_dec_packs)]
+    # Pack sequentially across all `num_packs` in strict forward execution order:
+    # encoder tensors first, then decoder tensors, filling each pack up to `limit`.
+    shards = [{} for _ in range(num_packs)]
     cur_shard = 0
     cur_size = 0
 
-    for name, item in sorted_dec:
+    for name, item in all_ordered:
         sz = get_size(item)
-        if cur_size + sz > limit and cur_shard < max_dec_packs - 1:
+        if cur_size > 0 and cur_size + sz > limit and cur_shard < num_packs - 1:
             cur_shard += 1
             cur_size = 0
-        dec_shards[cur_shard][name] = item
+        shards[cur_shard][name] = item
         cur_size += sz
 
-    dec_shards = [s for s in dec_shards if s]
-    return [encoder_tensors] + dec_shards
+    shards = [s for s in shards if s]
+    for idx, s in enumerate(shards):
+        s_bytes = sum(get_size(v) for v in s.values())
+        if s_bytes > limit:
+            raise RuntimeError(
+                f"Shard {idx + 1} ({s_bytes / 1024 / 1024:.1f} MiB) exceeds limit ({limit / 1024 / 1024:.1f} MiB)"
+            )
+    return shards
 
 
 def load_safetensors_raw(path: Path):

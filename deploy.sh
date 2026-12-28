@@ -29,16 +29,15 @@ QWEN_ASR_DIR="${QWEN_ASR_DIR:-$PROJECT_DIR/../QwenASR}"
 QWEN_ASR_TARGET_DIR="${QWEN_ASR_TARGET_DIR:-/private/tmp/qwen-asr-android-release-target}"
 
 # Where the converted model lives on the build machine. scripts/reshard_model.py
-# combines and splits its model*.safetensors tensors into four <512 MiB shards.
-SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-v2.1-exp16a-down8}"
+# combines and splits its model*.safetensors tensors into three <512 MiB shards.
+SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-v2.1-exp21-g32tie}"
 SHARD_LIMIT_MIB="${SHARD_LIMIT_MIB:-508}"
-# Four asset pack module asset dirs. Shard 1 + tokenizer files go in pack A,
-# shards 2..4 in packs B..D. Files placed here are delivered to the device by Play
+# Three asset pack module asset dirs. Shard 1 + tokenizer files go in pack A,
+# shards 2..3 in packs B..C. Files placed here are delivered to the device by Play
 # Asset Delivery (on-demand), and locally by bundletool's --local-testing.
 PACK_A_ASSETS="$PROJECT_DIR/model_pack_a/src/main/assets/qwen-asr-m4-lmhead-int8"
 PACK_B_ASSETS="$PROJECT_DIR/model_pack_b/src/main/assets/qwen-asr-m4-lmhead-int8"
 PACK_C_ASSETS="$PROJECT_DIR/model_pack_c/src/main/assets/qwen-asr-m4-lmhead-int8"
-PACK_D_ASSETS="$PROJECT_DIR/model_pack_d/src/main/assets/qwen-asr-m4-lmhead-int8"
 RESHARD_SCRIPT="$PROJECT_DIR/scripts/reshard_model.py"
 HANDWRITING_SOURCE_DIR="${HANDWRITING_SOURCE_DIR:-$PROJECT_DIR/../mlkit_model}"
 HANDWRITING_ASSETS="$PROJECT_DIR/app/src/main/assets/handwriting"
@@ -169,15 +168,14 @@ fi
 # ---------------------------------------------------------------------------
 # 3. Stage the ASR model into the Play Asset Delivery packs
 # ---------------------------------------------------------------------------
-echo -e "${COLOR_INFO}[Step 3/7] Staging Qwen ASR model shards into 4 asset packs...${COLOR_RESET}"
+echo -e "${COLOR_INFO}[Step 3/7] Staging Qwen ASR model shards into 3 asset packs...${COLOR_RESET}"
 ALL_SHARDS_EXIST=true
-for i in 1 2 3 4; do
-    SHARD_FILE="model-$(printf "%05d" "$i")-of-00004.safetensors"
+for i in 1 2 3; do
+    SHARD_FILE="model-$(printf "%05d" "$i")-of-00003.safetensors"
     case $i in
         1) PACK_DIR="$PACK_A_ASSETS" ;;
         2) PACK_DIR="$PACK_B_ASSETS" ;;
         3) PACK_DIR="$PACK_C_ASSETS" ;;
-        4) PACK_DIR="$PACK_D_ASSETS" ;;
     esac
     if [ ! -f "$PACK_DIR/$SHARD_FILE" ]; then
         ALL_SHARDS_EXIST=false
@@ -194,8 +192,8 @@ if [ -d "$SOURCE_MODEL_DIR" ]; then
     python3 "$RESHARD_SCRIPT" \
         --source "$SOURCE_MODEL_DIR" \
         --limit-mib "$SHARD_LIMIT_MIB" \
-        --packs "$PACK_A_ASSETS" "$PACK_B_ASSETS" "$PACK_C_ASSETS" "$PACK_D_ASSETS"
-    echo -e "${COLOR_SUCCESS}Shards staged into all 4 asset packs.${COLOR_RESET}"
+        --packs "$PACK_A_ASSETS" "$PACK_B_ASSETS" "$PACK_C_ASSETS"
+    echo -e "${COLOR_SUCCESS}Shards staged into all 3 asset packs.${COLOR_RESET}"
 elif [ "$ALL_SHARDS_EXIST" = "true" ]; then
     echo -e "${COLOR_SUCCESS}Shards already staged. Skipping reshard.${COLOR_RESET}"
 else
