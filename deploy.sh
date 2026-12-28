@@ -30,7 +30,7 @@ QWEN_ASR_TARGET_DIR="${QWEN_ASR_TARGET_DIR:-/private/tmp/qwen-asr-android-releas
 
 # Where the converted model lives on the build machine. scripts/reshard_model.py
 # combines and splits its model*.safetensors tensors into four <512 MiB shards.
-SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-v2.1-q4-bl128-nr4-kv8-l0l27-fullen}"
+SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-v2.1-exp16a-down8}"
 SHARD_LIMIT_MIB="${SHARD_LIMIT_MIB:-508}"
 # Four asset pack module asset dirs. Shard 1 + tokenizer files go in pack A,
 # shards 2..4 in packs B..D. Files placed here are delivered to the device by Play
