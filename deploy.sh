@@ -29,17 +29,16 @@ QWEN_ASR_DIR="${QWEN_ASR_DIR:-$PROJECT_DIR/../QwenASR}"
 QWEN_ASR_TARGET_DIR="${QWEN_ASR_TARGET_DIR:-/private/tmp/qwen-asr-android-release-target}"
 
 # Where the converted model lives on the build machine. scripts/reshard_model.py
-# combines and splits its model*.safetensors tensors into five <512 MiB shards.
-SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-kleidiai-g32}"
+# combines and splits its model*.safetensors tensors into four <512 MiB shards.
+SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-v2.1-q4-bl128-nr4-kv8-l0l27-fullen}"
 SHARD_LIMIT_MIB="${SHARD_LIMIT_MIB:-508}"
-# Five asset pack module asset dirs. Shard 1 + tokenizer files go in pack A,
-# shards 2..5 in packs B..E. Files placed here are delivered to the device by Play
-# Asset Delivery (fast-follow), and locally by bundletool's --local-testing.
+# Four asset pack module asset dirs. Shard 1 + tokenizer files go in pack A,
+# shards 2..4 in packs B..D. Files placed here are delivered to the device by Play
+# Asset Delivery (on-demand), and locally by bundletool's --local-testing.
 PACK_A_ASSETS="$PROJECT_DIR/model_pack_a/src/main/assets/qwen-asr-m4-lmhead-int8"
 PACK_B_ASSETS="$PROJECT_DIR/model_pack_b/src/main/assets/qwen-asr-m4-lmhead-int8"
 PACK_C_ASSETS="$PROJECT_DIR/model_pack_c/src/main/assets/qwen-asr-m4-lmhead-int8"
 PACK_D_ASSETS="$PROJECT_DIR/model_pack_d/src/main/assets/qwen-asr-m4-lmhead-int8"
-PACK_E_ASSETS="$PROJECT_DIR/model_pack_e/src/main/assets/qwen-asr-m4-lmhead-int8"
 RESHARD_SCRIPT="$PROJECT_DIR/scripts/reshard_model.py"
 HANDWRITING_SOURCE_DIR="${HANDWRITING_SOURCE_DIR:-$PROJECT_DIR/../mlkit_model}"
 HANDWRITING_ASSETS="$PROJECT_DIR/app/src/main/assets/handwriting"
@@ -155,7 +154,7 @@ from pathlib import Path
 project=Path(sys.argv[1]);native=project.parent/'QwenASR'
 sha=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
 metadata=dict(source_revision=subprocess.check_output(['git','-C',str(native),'rev-parse','HEAD'],text=True).strip(),
-    source_diff_sha256=hashlib.sha256(subprocess.check_output(['git','-C',str(native),'diff','HEAD'])).hexdigest(),
+    source_diff_sha256=hashlib.sha256(subprocess.check_output(['git','-C',str(native),'diff','HEAD','--','.'])).hexdigest(),
     dependency_manifest=sys.argv[2],dependency_manifest_sha256=sha(Path(sys.argv[2])),rustflags=sys.argv[3],
     libraries={name:sha(project/'app/src/main/jniLibs/arm64-v8a'/name) for name in ('libcantonese_engine.so',)})
 output=project/'build/native-build-provenance.json';output.parent.mkdir(exist_ok=True)
@@ -170,16 +169,15 @@ fi
 # ---------------------------------------------------------------------------
 # 3. Stage the ASR model into the Play Asset Delivery packs
 # ---------------------------------------------------------------------------
-echo -e "${COLOR_INFO}[Step 3/7] Staging Qwen ASR model shards into 5 asset packs...${COLOR_RESET}"
+echo -e "${COLOR_INFO}[Step 3/7] Staging Qwen ASR model shards into 4 asset packs...${COLOR_RESET}"
 ALL_SHARDS_EXIST=true
-for i in 1 2 3 4 5; do
-    SHARD_FILE="model-$(printf "%05d" "$i")-of-00005.safetensors"
+for i in 1 2 3 4; do
+    SHARD_FILE="model-$(printf "%05d" "$i")-of-00004.safetensors"
     case $i in
         1) PACK_DIR="$PACK_A_ASSETS" ;;
         2) PACK_DIR="$PACK_B_ASSETS" ;;
         3) PACK_DIR="$PACK_C_ASSETS" ;;
         4) PACK_DIR="$PACK_D_ASSETS" ;;
-        5) PACK_DIR="$PACK_E_ASSETS" ;;
     esac
     if [ ! -f "$PACK_DIR/$SHARD_FILE" ]; then
         ALL_SHARDS_EXIST=false
@@ -196,8 +194,8 @@ if [ -d "$SOURCE_MODEL_DIR" ]; then
     python3 "$RESHARD_SCRIPT" \
         --source "$SOURCE_MODEL_DIR" \
         --limit-mib "$SHARD_LIMIT_MIB" \
-        --packs "$PACK_A_ASSETS" "$PACK_B_ASSETS" "$PACK_C_ASSETS" "$PACK_D_ASSETS" "$PACK_E_ASSETS"
-    echo -e "${COLOR_SUCCESS}Shards staged into all 5 asset packs.${COLOR_RESET}"
+        --packs "$PACK_A_ASSETS" "$PACK_B_ASSETS" "$PACK_C_ASSETS" "$PACK_D_ASSETS"
+    echo -e "${COLOR_SUCCESS}Shards staged into all 4 asset packs.${COLOR_RESET}"
 elif [ "$ALL_SHARDS_EXIST" = "true" ]; then
     echo -e "${COLOR_SUCCESS}Shards already staged. Skipping reshard.${COLOR_RESET}"
 else
@@ -302,7 +300,7 @@ LOCAL_TESTING_DIR="/sdcard/Android/data/$PACKAGE/files/local_testing"
 # Freshness check across both packs: skip the full install only when every
 # pack's master split on-device matches what we just built.
 NEED_FULL_INSTALL=false
-for PACK in model_pack_a model_pack_b model_pack_c model_pack_d model_pack_e; do
+for PACK in model_pack_a model_pack_b model_pack_c model_pack_d; do
     PACK_ENTRY=$(unzip -Z1 "$APKS_PATH" 2>/dev/null | grep -E "${PACK}.*\.apk$" | head -n1)
     DEVICE_PACK="$LOCAL_TESTING_DIR/${PACK}-master.apk"
     if [ -z "$PACK_ENTRY" ]; then
