@@ -21,6 +21,7 @@ internal class EnglishInputCoordinator(
     val unifiedEngine: UnifiedSuggestionEngine? = null,
     private val boundaryWorker: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val previewWorker: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    private val memory: UserAutocorrectMemory? = null,
 ) : AutoCloseable {
     private var engine: EnglishCandidateEngine? = null
     private var request = 0L
@@ -564,7 +565,10 @@ internal class EnglishInputCoordinator(
         val evidence=FloatArray(taps.size*2) { Float.NaN }.also { values ->
             taps.forEachIndexed { i,t -> t?.let { values[i*2]=it.x;values[i*2+1]=it.y } }
         }
-        if(selected!=null) engine?.selected(original.lowercase(Locale.ROOT),selected.lowercase(Locale.ROOT),centers,evidence)
+        if(selected!=null) {
+            engine?.selected(original.lowercase(Locale.ROOT),selected.lowercase(Locale.ROOT),centers,evidence)
+            memory?.recordSelection(original, selected)
+        }
         // An apostrophe followed by a boundary is a closing quote, rather than a contraction.
         val quote = if (original.last() in "'’" && apostropheBase?.first == original.dropLast(1)) original.takeLast(1) else ""
         val source = if (quote.isNotEmpty()) apostropheBase!!.second else prediction
@@ -575,7 +579,8 @@ internal class EnglishInputCoordinator(
         val caseOnly = source.correction?.let { it != original && it.equals(original, ignoreCase = true) } == true
         val allowEnglishDecision=!chineseMatch || unifiedEngine?.allowsQuickCodeCorrections==true ||
             engine?.allowsQuickCodeCorrections==true || caseOnly
-        val proposedCorrection = source.correction?.let { automaticWord(it, original) + quote }
+        val rawProposed = source.correction?.takeUnless { memory?.shouldSuppressAutoCommit(original, it) == true }
+        val proposedCorrection = rawProposed?.let { automaticWord(it, original) + quote }
         val replacement = selected ?: if (allowCorrection && !suppress && allowEnglishDecision && eligible() && currentResult)
             proposedCorrection ?: original else original
         val delayed = pending?.takeIf {
@@ -627,7 +632,9 @@ internal class EnglishInputCoordinator(
             val finishedRequest = request
             scope.launch {
                 val result = delayed.await() ?: return@launch
-                val fixed = result.correction?.let { automaticWord(it, original) } ?: return@launch
+                val fixed = result.correction
+                    ?.takeUnless { memory?.shouldSuppressAutoCommit(original, it) == true }
+                    ?.let { automaticWord(it, original) } ?: return@launch
                 if (fixed == original) return@launch
                 val selection = editor.cursorSelection()
                 if (closed || request != finishedRequest || word.isNotEmpty() ||
@@ -655,6 +662,7 @@ internal class EnglishInputCoordinator(
                 editor.replaceTextBeforeCursor(record.committed, "")) {
                 val committedWord = record.committed.trimEnd { !it.isAsciiLetter() && it !in "'’" }
                 engine?.rejected(record.original.lowercase(Locale.ROOT),committedWord.lowercase(Locale.ROOT))
+                memory?.recordRejection(record.original, committedWord)
                 editTracker.onUndo(record.original, committedWord)
                 quick = record.quick; safeStart = true; word = record.original; suppress = true
                 taps.clear(); repeat(word.length) { taps += null }
@@ -835,9 +843,17 @@ internal fun englishAllowed(inputType: Int?): Boolean {
     inputType ?: return true
     val cls = inputType and InputType.TYPE_MASK_CLASS
     if (cls != InputType.TYPE_CLASS_TEXT && cls != InputType.TYPE_NULL) return false
+    if (inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) return false
     return inputType and InputType.TYPE_MASK_VARIATION !in setOf(
-        InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_URI,
-        InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_URI,
+        InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+        InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_FILTER,
+        InputType.TYPE_TEXT_VARIATION_PHONETIC,
     )
 }

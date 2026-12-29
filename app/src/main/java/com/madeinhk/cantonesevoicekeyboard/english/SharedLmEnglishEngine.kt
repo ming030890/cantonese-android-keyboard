@@ -29,8 +29,10 @@ internal class SharedLmEnglishEngine(
             )
         }
     },
+    private val memory: UserAutocorrectMemory? = null,
 ) : EnglishCandidateEngine {
     override val supportsAutomaticCorrection = true
+    override val supportsContextRevision = true
     // Native acceptance already decides whether the English repair is confident.
     override val allowsQuickCodeCorrections = true
     override fun nextWords(left: String, right: String) = complete(contextHandle(), left, "").distinct()
@@ -58,15 +60,42 @@ internal class SharedLmEnglishEngine(
                 candidates = parsed,
                 correction = if (json.isNull("correction")) null else json.getString("correction"),
                 known = json.getBoolean("known"),
+                reconsiderKnown = parsed.isNotEmpty(),
                 replaceBefore = word.length,
                 reason = "shared_lm_spelling",
             )
         }
         val candidates=result.candidates.filter { it.word != word }
             .distinctBy { it.word.lowercase(java.util.Locale.ROOT) }
+        val rawCorrection = result.correction?.takeIf { fix -> candidates.any { it.word==fix } }
+        val effectiveCorrection = if (memory?.shouldSuppressAutoCommit(word, rawCorrection) == true) null else rawCorrection
         return result.copy(candidates=candidates,
-            correction=result.correction?.takeIf { fix -> candidates.any { it.word==fix } },
+            correction=effectiveCorrection,
             plausiblePrefix=candidates.any {it.completedChars>0})
+    }
+
+    override fun reconsiderObserved(word: String, centers: FloatArray, points: FloatArray, left: String, right: String): EnglishPrediction {
+        if (word.isEmpty() || right.isBlank() || suggest != null) return EnglishPrediction(reason = "shared_lm_context_revision")
+        val handle = contextHandle()
+        val json = JSONObject(checkNotNull(nativeReconsider(handle, left, word, right, centers, points)))
+        val rawCorrection = if (json.isNull("correction")) null else json.getString("correction")
+        val effectiveCorrection = if (memory?.shouldSuppressAutoCommit(word, rawCorrection) == true) null else rawCorrection
+        return EnglishPrediction(
+            correction = effectiveCorrection,
+            known = json.getBoolean("known"),
+            confidence = if (effectiveCorrection != null) 1.0 else null,
+            requiredConfidence = 0.5,
+            replaceBefore = word.length,
+            reason = "shared_lm_context_revision",
+        )
+    }
+
+    override fun selected(word: String, replacement: String, centers: FloatArray, points: FloatArray) {
+        memory?.recordSelection(word, replacement)
+    }
+
+    override fun rejected(word: String, replacement: String) {
+        memory?.recordRejection(word, replacement)
     }
 
     override fun rankCandidates(left: String, right: String, candidates: List<String>, observed: String): List<String> =
@@ -77,6 +106,7 @@ internal class SharedLmEnglishEngine(
 
     companion object {
         @JvmStatic private external fun nativeSuggest(handle: Long, left: String, typed: String, centers: FloatArray, points: FloatArray): String?
+        @JvmStatic private external fun nativeReconsider(handle: Long, left: String, typed: String, right: String, centers: FloatArray, points: FloatArray): String?
         @JvmStatic private external fun nativeComplete(handle: Long, left: String, prefix: String): Array<String>?
         @JvmStatic private external fun nativeRank(handle: Long, left: String, right: String, words: Array<String>, observed: String): String?
         @JvmStatic private external fun nativeSwipe(handle: Long, left: String, centers: FloatArray, points: FloatArray, shiftMode: Int): String?

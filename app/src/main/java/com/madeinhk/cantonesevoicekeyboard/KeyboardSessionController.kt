@@ -50,14 +50,19 @@ internal class KeyboardSessionController(
                 predictionProvider = quick::getPredictions,
             )
             val suggestions = KeyboardSuggestionCoordinator(service, editor, isVisible) { handwriting.accept() }
+            val autocorrectMemory = UserAutocorrectMemory(
+                storageFile = java.io.File(service.filesDir, "user_autocorrect_memory.json"),
+                allowsLearning = editor::isPersonalizedLearningAllowed,
+            )
             val english = EnglishInputCoordinator(editor,
                 {
-                    SharedLmEnglishEngine(quick::englishContextHandle)
+                    SharedLmEnglishEngine(quick::englishContextHandle, memory = autocorrectMemory)
                 },
                 CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
                 onError = { android.util.Log.e("EnglishInputCoordinator", "English candidate engine failed", it) },
                 sharedSuggestions = true,
-                unifiedEngine = NativeSharedSuggestions(quick::englishContextHandle))
+                unifiedEngine = NativeSharedSuggestions(quick::englishContextHandle),
+                memory = autocorrectMemory)
             val specialFields = SharedPreferencesSpecialFieldStore(service)
             KeyboardSessionDependencies(voice, quick, handwriting, suggestions, english, specialFields)
         },

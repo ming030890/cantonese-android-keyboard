@@ -124,6 +124,7 @@ internal fun parseSharedPrediction(result: JSONObject, typed: String): EnglishPr
     }.filter { it.word != typed }.distinctBy { it.word.lowercase(java.util.Locale.ROOT) }
     return EnglishPrediction(candidates = candidates,
         correction = if (result.isNull("correction")) null else result.getString("correction").takeIf { fix -> candidates.any { it.word == fix } },
-        known = result.getBoolean("known"), replaceBefore = typed.length, reason = "shared_lm_spelling",
+        known = result.getBoolean("known"), reconsiderKnown = candidates.isNotEmpty(),
+        replaceBefore = typed.length, reason = "shared_lm_spelling",
         plausiblePrefix = candidates.any { it.completedChars > 0 })
 }
