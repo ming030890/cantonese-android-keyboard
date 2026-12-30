@@ -26,4 +26,19 @@
         android:languageTag="yue-Hant-HK"
         android:imeSubtypeExtraValue="KeyboardLayoutType=handwriting"
         android:subtypeId="1003" />
+    <subtype
+        android:label="@string/subtype_cangjie"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeLocale="yue_HK"
+        android:languageTag="yue-Hant-HK"
+        android:imeSubtypeExtraValue="KeyboardLayoutType=cangjie,AsciiCapable"
+        android:isAsciiCapable="true"
+        android:subtypeId="1004" />
+    <subtype
+        android:label="@string/subtype_stroke"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeLocale="yue_HK"
+        android:languageTag="yue-Hant-HK"
+        android:imeSubtypeExtraValue="KeyboardLayoutType=stroke"
+        android:subtypeId="1005" />
 </input-method>

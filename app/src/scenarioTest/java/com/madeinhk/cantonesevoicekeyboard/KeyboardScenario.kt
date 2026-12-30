@@ -6,6 +6,8 @@ import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import com.madeinhk.cantonesevoicekeyboard.hwr.HandwritingCandidate
 import com.madeinhk.cantonesevoicekeyboard.hwr.StrokePoint
+import com.madeinhk.cantonesevoicekeyboard.ime.QuickMethodSpec
+import com.madeinhk.cantonesevoicekeyboard.ime.TableInputMethodSpec
 import com.madeinhk.cantonesevoicekeyboard.quick.QuickCandidate
 import com.madeinhk.cantonesevoicekeyboard.quick.QuickCandidateEngine
 import com.madeinhk.cantonesevoicekeyboard.quick.QuickInputCoordinator
@@ -32,6 +34,8 @@ internal class KeyboardScenario(
     sharedSuggestions: Boolean? = null,
     handwritingFactory: ((KeyboardEditor, () -> Long, () -> Boolean) -> HandwritingSession)? = null,
     personalization: com.madeinhk.cantonesevoicekeyboard.quick.QuickPersonalization? = null,
+    tableSpec: TableInputMethodSpec = QuickMethodSpec,
+    initialTableId: Int = tableSpec.defaultTableId,
 ) : AutoCloseable {
     val editor = MemoryKeyboardEditor(initialText)
     val engine = ScenarioQuickEngine()
@@ -40,10 +44,10 @@ internal class KeyboardScenario(
     val handwriting = ScenarioHandwriting(editor)
     val suggestions = ScenarioSuggestions(editor, clipboardText)
     val specialFields = InMemorySpecialFieldStore()
-    var quickVersion = 3
+    var quickVersion = initialTableId
     var enabledLayouts = setOf(KeyboardSettings.LAYOUT_QUICK, KeyboardSettings.LAYOUT_ENGLISH,
                                KeyboardSettings.LAYOUT_HANDWRITING)
-    val quick = QuickInputCoordinator({ quickEngine ?: engine }, editor, scope = scope, lookupDispatcher = lookupDispatcher, personalization = personalization)
+    val quick = QuickInputCoordinator({ quickEngine ?: engine }, editor, initialVersion = initialTableId, scope = scope, lookupDispatcher = lookupDispatcher, personalization = personalization, initialSpec = tableSpec)
     var autocorrectLayouts = setOf(KeyboardSettings.LAYOUT_ENGLISH, KeyboardSettings.LAYOUT_QUICK)
     val english = (englishEngine ?: unifiedEngine?.let { ScenarioEnglishEngine() })?.let { engine ->
         com.madeinhk.cantonesevoicekeyboard.english.EnglishInputCoordinator(editor, { engine },
@@ -66,7 +70,13 @@ internal class KeyboardScenario(
         onTouchEvidence = controller::onTouchEvidence
         onInterruptVoice = controller::interruptVoiceInput
         onCommitText = { text ->
-            dispatchKeyboardText(controller.keyboardInputMode.value, text, controller::onQuickKey, controller::commitText)
+            dispatchKeyboardText(
+                controller.keyboardInputMode.value,
+                text,
+                controller::onQuickKey,
+                controller::commitText,
+                quick.activeMethodSpec()::acceptsKey,
+            )
         }
         onDelete = controller::deleteSurroundingText
         onSendSpace = controller::sendSpace

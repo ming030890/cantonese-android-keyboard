@@ -289,8 +289,11 @@ fun SettingsScreenContent(
                 Spacer(modifier = Modifier.height(8.dp))
                 voiceOptions()
 
-                // Section 3: Layout-specific Settings (Quick 3 and 5 only shown when Quick is enabled)
-                if (enabledLayouts.contains(KeyboardSettings.LAYOUT_QUICK)) {
+                // Section 3: Layout-specific Settings (Quick version for Quick; learning for any table IME)
+                val hasQuickLayout = enabledLayouts.contains(KeyboardSettings.LAYOUT_QUICK)
+                val hasAnyTableLayout = com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+                    .allTableMethods().any { it.id in enabledLayouts }
+                if (hasAnyTableLayout) {
                     Spacer(modifier = Modifier.height(24.dp))
                     SectionHeader(
                         text = stringResource(
@@ -300,11 +303,13 @@ fun SettingsScreenContent(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    QuickVersionCard(
-                        selectedVersion = quickVersion,
-                        onVersionChange = onQuickVersionChange
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    if (hasQuickLayout) {
+                        QuickVersionCard(
+                            selectedVersion = quickVersion,
+                            onVersionChange = onQuickVersionChange
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                     QuickLearningCard(quickLearning, onQuickLearningChange, onClearQuickHistory)
                 }
 
@@ -313,7 +318,10 @@ fun SettingsScreenContent(
                 SectionHeader(text = stringResource(R.string.settings_preferences_header))
                 Spacer(modifier = Modifier.height(8.dp))
 
-                if (enabledLayouts.any { it == KeyboardSettings.LAYOUT_ENGLISH || it == KeyboardSettings.LAYOUT_QUICK }) {
+                val hasBilingualOrEnglish = enabledLayouts.contains(KeyboardSettings.LAYOUT_ENGLISH) ||
+                    com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+                        .allTableMethods().any { it.id in enabledLayouts && it.bilingualEnglishEnabled }
+                if (hasBilingualOrEnglish) {
                     AutoCapitalizationCard(
                         checked = autoCapitalization,
                         onCheckedChange = onAutoCapitalizationChange

@@ -2,6 +2,9 @@ package com.madeinhk.cantonesevoicekeyboard.quick
 
 import android.content.Context
 import com.madeinhk.cantonesevoicekeyboard.KeyboardEditor
+import com.madeinhk.cantonesevoicekeyboard.ime.QuickMethodSpec
+import com.madeinhk.cantonesevoicekeyboard.ime.SpaceKeyBehavior
+import com.madeinhk.cantonesevoicekeyboard.ime.TableInputMethodSpec
 import android.util.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +20,7 @@ internal class QuickInputCoordinator(
     private val scope: CoroutineScope? = null,
     private val lookupDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val personalization: QuickPersonalization? = null,
+    initialSpec: TableInputMethodSpec = QuickMethodSpec,
 ) : AutoCloseable {
     companion object {
         // Match the native engine's maximum so next-word candidates can be paged.
@@ -40,6 +44,7 @@ internal class QuickInputCoordinator(
     private var closed = false
     private var requestId = 0L
     private var pending: Job? = null
+    private var methodSpec: TableInputMethodSpec = initialSpec
     private var currentVersion = initialVersion
     private var composingText = ""
     private var candidatesForCode: String? = null
@@ -85,8 +90,20 @@ internal class QuickInputCoordinator(
         _joinedCandidates.value = personalized(input.version, input.code, input.left, result.display).mapIndexed { i, text -> QuickCandidate(text, i) }
     }
 
+    fun setMethodSpec(spec: TableInputMethodSpec, tableId: Int = spec.defaultTableId) {
+        require(spec.supportsTableId(tableId)) { "Unsupported table ID $tableId for method ${spec.id}" }
+        if (methodSpec.id != spec.id || currentVersion != tableId) {
+            accept()
+            methodSpec = spec
+            currentVersion = tableId
+            refreshCandidates()
+        }
+    }
+
+    fun activeMethodSpec(): TableInputMethodSpec = methodSpec
+
     fun setVersion(version: Int) {
-        require(version == 3 || version == 5)
+        require(methodSpec.supportsTableId(version)) { "Unsupported table ID $version for method ${methodSpec.id}" }
         if (currentVersion != version) { currentVersion = version; refreshCandidates() }
     }
 
@@ -98,7 +115,7 @@ internal class QuickInputCoordinator(
 
     fun getComposingText(): String = composingText
 
-    fun hasChineseCodeMatch(): Boolean = composingText.length <= 2 &&
+    fun hasChineseCodeMatch(): Boolean = composingText.length <= methodSpec.maxSingleCharCodeLength &&
         (candidatesForCode != composingText || _candidates.value.any { candidate -> candidate.text.any { it.code > 127 } })
 
     /** Called on the English worker, sharing the same native NN instead of loading a second copy. */
@@ -113,7 +130,7 @@ internal class QuickInputCoordinator(
     }
 
     fun onKey(char: String) {
-        if (char.length != 1 || (char[0] !in 'a'..'z' && char[0] !in 'A'..'Z')) {
+        if (!methodSpec.acceptsKey(char)) {
             accept()
             editor.commitText(char)
             return
@@ -155,13 +172,32 @@ internal class QuickInputCoordinator(
 
     fun onSpace() {
         if (composingText.isNotEmpty()) {
-            // Typing English: commits raw typed English text plus space
-            editor.commitText("$composingText ")
-            clearComposingState()
+            when (methodSpec.spaceBehavior) {
+                SpaceKeyBehavior.CommitLiteralWithSpace -> {
+                    // Typing English: commits raw typed English text plus space
+                    editor.commitText("$composingText ")
+                    clearComposingState()
+                    refreshCandidates()
+                }
+                SpaceKeyBehavior.CommitFirstCandidateOrSpace -> {
+                    val top = if (onCandidateRequest != null) {
+                        _joinedCandidates.value.firstOrNull()?.text
+                    } else {
+                        _candidates.value.firstOrNull()?.text
+                    }
+                    if (top != null) {
+                        selectCandidate(top)
+                    } else {
+                        editor.commitText("$composingText ")
+                        clearComposingState()
+                        refreshCandidates()
+                    }
+                }
+            }
         } else {
             editor.commitText(" ")
+            refreshCandidates()
         }
-        refreshCandidates()
     }
 
     fun refreshPredictions() { if (!hasActiveInput()) refreshCandidates() }
@@ -235,7 +271,7 @@ internal class QuickInputCoordinator(
             candidatesForCode = code
             return
         }
-        val previewLookup = if (code.length in 1..2) candidateLookup(code, version, preview = true) else null
+        val previewLookup = if (code.length in 1..methodSpec.maxSingleCharCodeLength) candidateLookup(code, version, preview = true) else null
         pending = scope.launch {
             if (previewLookup != null) {
                 val preview = withContext(lookupDispatcher) { previewLookup() }

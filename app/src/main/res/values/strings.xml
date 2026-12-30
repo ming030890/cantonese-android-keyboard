@@ -189,6 +189,8 @@
     <string name="settings_layout_qwerty">English</string>
     <string name="settings_layout_handwriting">Handwriting</string>
     <string name="settings_layout_quick">Quick</string>
+    <string name="settings_layout_cangjie">Cangjie</string>
+    <string name="settings_layout_stroke">Stroke</string>
     <string name="settings_keyboards_header">Keyboards</string>
     <string name="settings_layout_specific_header">%1$s settings</string>
     <string name="settings_feature_voice_typing">Voice typing available</string>
@@ -203,6 +205,8 @@
     <string name="settings_autocap_desc">Start each sentence with a capital letter.</string>
     <string name="settings_at_least_one_layout">Keep at least one layout enabled.</string>
     <string name="subtype_quick">Cantonese — Quick (with English)</string>
+    <string name="subtype_cangjie">Cantonese — Cangjie (with English)</string>
+    <string name="subtype_stroke">Cantonese — Stroke</string>
     <string name="subtype_handwriting">Cantonese — Handwriting</string>
     <string name="settings_system_layouts">Android keyboard settings</string>
     <string name="settings_system_layouts_description">Choose which keyboards appear in the Android keyboard switcher.</string>

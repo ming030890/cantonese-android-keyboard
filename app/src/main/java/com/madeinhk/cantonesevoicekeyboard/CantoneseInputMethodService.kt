@@ -92,6 +92,7 @@ class CantoneseInputMethodService :
                         cursorWordActive = controller.cursorWordActive,
                         chinesePunctuation = controller.chinesePunctuation,
                         swipeEnabled = controller.swipeEnabled,
+                        activeTableMethodId = controller.activeTableMethodId,
                         onTouchEvidence = controller::onTouchEvidence,
                         onSwipeGesture = controller::onSwipeGesture,
                         onVisiblePanelChanged = controller::onVisiblePanelChanged,

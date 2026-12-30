@@ -55,6 +55,7 @@ fun KeyboardScreen(
     cursorWordActive: StateFlow<Boolean> = MutableStateFlow(false),
     chinesePunctuation: StateFlow<Boolean?> = MutableStateFlow(null),
     swipeEnabled: StateFlow<Boolean> = MutableStateFlow(true),
+    activeTableMethodId: StateFlow<String> = MutableStateFlow(com.madeinhk.cantonesevoicekeyboard.KeyboardSettings.LAYOUT_QUICK),
     onQuickKey: (String) -> Unit = {},
     onTouchEvidence: (com.madeinhk.cantonesevoicekeyboard.english.EnglishTouchEvidence?) -> Unit = {},
     onSwipeGesture: (centersPx: FloatArray, pointsXyt: FloatArray) -> Unit = { _, _ -> },
@@ -107,6 +108,7 @@ fun KeyboardScreen(
     val inspectingWord by cursorWordActive.collectAsState()
     val chinesePunctuation by chinesePunctuation.collectAsState()
     val swipeAllowed by swipeEnabled.collectAsState()
+    val tableMethodId by activeTableMethodId.collectAsState()
     KeyboardScreen(
         renderState = KeyboardRenderState(
             voiceEnabled = voiceEnabled,
@@ -130,6 +132,7 @@ fun KeyboardScreen(
             emailBottomRow = emailBottomRow,
             chinesePunctuation = chinesePunctuation,
             swipeEnabled = swipeAllowed,
+            activeTableMethodId = tableMethodId,
         ),
         autofillView = autofillView,
         onQuickKey = onQuickKey,
@@ -230,6 +233,9 @@ fun KeyboardScreen(
     }
     val isQuickPanel = activePanel == KeyboardPanel.Quick
     val isHandwritingPanel = activePanel == KeyboardPanel.Handwriting
+    val activeTableSpec = com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+        .findById(renderState.activeTableMethodId)
+        ?: com.madeinhk.cantonesevoicekeyboard.ime.QuickMethodSpec
     val activeCandidateList = when {
         isQuickPanel -> mergeDistinctCandidates(renderState.fieldCandidates, qCandidates)
         isHandwritingPanel -> mergeDistinctCandidates(renderState.fieldCandidates, candidates)
@@ -311,7 +317,8 @@ fun KeyboardScreen(
     val currentSwipeCallback by rememberUpdatedState(onSwipeGesture)
     val swipeActiveAllowed by rememberUpdatedState(
         renderState.swipeEnabled &&
-            (activePanel == KeyboardPanel.AlphaNum || activePanel == KeyboardPanel.Quick) &&
+            (activePanel == KeyboardPanel.AlphaNum ||
+                (activePanel == KeyboardPanel.Quick && activeTableSpec.swipeSupported)) &&
             !emojiSearchActive
     )
     val swipeDetector = remember(keyRegistry) {
@@ -341,7 +348,13 @@ fun KeyboardScreen(
     SideEffect {
         inputReceiver.onTouchEvidence = onTouchEvidence
         inputReceiver.onCommitText = { text ->
-            dispatchKeyboardText(activePanel.toInputMode(), text, onQuickKey, onCommitText)
+            dispatchKeyboardText(
+                activePanel.toInputMode(),
+                text,
+                onQuickKey,
+                onCommitText,
+                activeTableSpec::acceptsKey,
+            )
         }
         inputReceiver.onDelete = onDeleteSurroundingText
         inputReceiver.onSendSpace = onSendSpace
@@ -612,7 +625,8 @@ fun KeyboardScreen(
                     )
                 }
                 KeyboardPanel.Quick -> {
-                    QuickPanel(
+                    TableKeyboardPanel(
+                        layout = activeTableSpec.layout,
                         rowHeight = textRowHeight,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -646,10 +660,12 @@ fun KeyboardScreen(
                     rowHeight = textRowHeight,
                     action = action,
                     keyRegistry = keyRegistry,
-                    modeSwitchLabel = "?123",
-                    modeSwitchTarget = "number.chinese",
-                    commaValue = if (renderState.chinesePunctuation != false) "，" else ",",
-                    periodValue = if (renderState.chinesePunctuation != false) "。" else ".",
+                    modeSwitchLabel = activeTableSpec.layout.bottomBar.modeSwitchLabel,
+                    modeSwitchTarget = activeTableSpec.layout.bottomBar.modeSwitchTarget,
+                    commaValue = if (renderState.chinesePunctuation != false) activeTableSpec.layout.bottomBar.commaValue else ",",
+                    periodValue = if (renderState.chinesePunctuation != false) activeTableSpec.layout.bottomBar.periodValue else ".",
+                    spaceLabel = activeTableSpec.layout.bottomBar.spaceLabel,
+                    centerCjkPunctuation = activeTableSpec.layout.bottomBar.centerCjkPunctuation,
                 )
             } else if (isAlphaPanel) {
                 val emailRow = renderState.emailBottomRow && !emojiSearchActive
@@ -673,7 +689,7 @@ fun KeyboardScreen(
                     else -> "alpha"
                 }
                 val backLabel = if (emojiSearchActive) "ABC" else when (previousPanelBeforeNumber) {
-                    KeyboardPanel.Quick -> "速"
+                    KeyboardPanel.Quick -> activeTableSpec.shortLabel
                     KeyboardPanel.Handwriting -> "手寫"
                     else -> "ABC"
                 }

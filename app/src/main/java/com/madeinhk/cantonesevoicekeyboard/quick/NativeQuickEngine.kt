@@ -2,6 +2,7 @@ package com.madeinhk.cantonesevoicekeyboard.quick
 
 import android.content.Context
 import android.util.Log
+import com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
 import org.json.JSONObject
 
 internal data class QuickLanguageEvidence(val englishProbability: Float, val chineseProbability: Float,
@@ -14,6 +15,7 @@ internal interface QuickCandidateEngine : AutoCloseable {
     fun candidates(version: Int, code: String, left: String, right: String): List<QuickCandidate>
     fun predictions(left: String, right: String, limit: Int): List<QuickCandidate> = emptyList()
     fun languageEvidence(code: String, left: String, right: String, chinese: String): QuickLanguageEvidence? = null
+    fun registerTable(tableId: Int, data: ByteArray, metaJson: String = ""): Boolean = false
     override fun close() {}
 }
 
@@ -35,12 +37,28 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
             }
             return fromBytes(read("quick/quick3.bin"),read("quick/quick5.bin"),neural,
                 runCatching {read("handwriting/lm_csr.bin")}.getOrElse {ByteArray(0)},read("handwriting/labels.txt"))
+                .also { registerExtraTables(it, ::read) }
         }
 
         /** Same JNI constructor for packaged assets and host integration checks. */
         fun fromAssets(read:(String)->ByteArray,modelAsset:String="language_model/model.cng")=
             fromBytes(read("quick/quick3.bin"),read("quick/quick5.bin"),read(modelAsset),
                 runCatching {read("handwriting/lm_csr.bin")}.getOrElse {ByteArray(0)},read("handwriting/labels.txt"))
+                .also { registerExtraTables(it, read) }
+
+        private fun registerExtraTables(engine: NativeQuickEngine, read: (String) -> ByteArray) {
+            for (variant in InputMethodRegistry.extraTableVariants()) {
+                runCatching {
+                    engine.registerTable(
+                        tableId = variant.tableId,
+                        data = read(variant.assetPath),
+                        metaJson = variant.meta?.toJson().orEmpty(),
+                    )
+                }.onFailure {
+                    Log.w("NativeQuickEngine", "Optional code table ${variant.assetPath} unavailable", it)
+                }
+            }
+        }
 
         private fun fromBytes(three:ByteArray,five:ByteArray,neural:ByteArray,counts:ByteArray,labels:ByteArray):NativeQuickEngine {
             val handle=nativeCreate(three,five,neural,counts,labels)
@@ -53,6 +71,7 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
         @JvmStatic private external fun nativeCandidates(handle: Long, version: Int,
             code: String, left: String, right: String, preview: Boolean): Array<String>?
         @JvmStatic private external fun nativePredictions(handle: Long, left: String, right: String, limit: Int): Array<String>?
+        @JvmStatic private external fun nativeRegisterTable(handle: Long, tableId: Int, data: ByteArray, metaJson: String): Boolean
         @JvmStatic private external fun nativeDestroy(handle: Long)
         @JvmStatic private external fun nativeLanguageEvidence(handle: Long, code: String, left: String,
             right: String, chinese: String): String?
@@ -81,6 +100,11 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
         return QuickLanguageEvidence(json.getDouble("englishProbability").toFloat(),
             json.getDouble("chineseProbability").toFloat(), json.getDouble("englishSupport").toFloat(),
             json.getDouble("chineseSupport").toFloat())
+    }
+
+    @Synchronized override fun registerTable(tableId: Int, data: ByteArray, metaJson: String): Boolean {
+        check(handle != 0L) { "Quick engine closed" }
+        return nativeRegisterTable(handle, tableId, data, metaJson)
     }
 
     @Synchronized override fun close() {

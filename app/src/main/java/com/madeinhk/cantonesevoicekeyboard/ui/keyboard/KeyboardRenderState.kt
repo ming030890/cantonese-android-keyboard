@@ -26,6 +26,7 @@ data class KeyboardRenderState(
     val chinesePunctuation: Boolean? = null,
     val shiftState: com.madeinhk.cantonesevoicekeyboard.ShiftState = com.madeinhk.cantonesevoicekeyboard.ShiftState.Off,
     val swipeEnabled: Boolean = true,
+    val activeTableMethodId: String = com.madeinhk.cantonesevoicekeyboard.KeyboardSettings.LAYOUT_QUICK,
 ) {
     internal fun toolbar(mode: KeyboardInputMode = inputMode, hasAutofill: Boolean = false): KeyboardToolbarContent =
         keyboardToolbarContent(

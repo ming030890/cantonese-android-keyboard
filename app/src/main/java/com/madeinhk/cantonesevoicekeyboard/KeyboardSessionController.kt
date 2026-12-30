@@ -101,6 +101,8 @@ internal class KeyboardSessionController(
     private var editorAllowsEnglish = true
     private val _swipeEnabled = MutableStateFlow(true)
     val swipeEnabled = _swipeEnabled.asStateFlow()
+    private val _activeTableMethodId = MutableStateFlow(quick.activeMethodSpec().id)
+    val activeTableMethodId = _activeTableMethodId.asStateFlow()
     private var activeSpecialField: SpecialFieldKind? = null
     private var userEditedCurrentField = false
     private val _fieldCandidates = MutableStateFlow<List<com.madeinhk.cantonesevoicekeyboard.hwr.HandwritingCandidate>>(emptyList())
@@ -129,10 +131,22 @@ internal class KeyboardSessionController(
 
     private fun autocorrectActive(mode: KeyboardInputMode = textPanel): Boolean = english != null && editorAllowsEnglish &&
         when (mode) {
-            KeyboardInputMode.Quick -> settings.autocorrectEnabled(KeyboardSettings.LAYOUT_QUICK)
+            KeyboardInputMode.Quick -> quick.activeMethodSpec().bilingualEnglishEnabled &&
+                settings.autocorrectEnabled(quick.activeMethodSpec().id)
             KeyboardInputMode.AlphaNum -> settings.autocorrectEnabled(KeyboardSettings.LAYOUT_ENGLISH)
             else -> false
         }
+
+    private fun isSwipeAllowedForMode(mode: KeyboardInputMode = _keyboardInputMode.value): Boolean =
+        editorAllowsEnglish && when (mode) {
+            KeyboardInputMode.AlphaNum -> true
+            KeyboardInputMode.Quick -> quick.activeMethodSpec().swipeSupported
+            else -> false
+        }
+
+    private fun refreshSwipeEnabled() {
+        _swipeEnabled.value = isSwipeAllowedForMode()
+    }
 
     val uiState = voice.state
     val volumeLevel = voice.volume
@@ -140,17 +154,24 @@ internal class KeyboardSessionController(
     val chinesePunctuation = _chinesePunctuation.asStateFlow()
 
     private fun refreshPunctuation(textBefore: String? = null) {
+        val composingEnglish = english?.word?.isNotEmpty() == true &&
+            !(english.quick && !quick.activeMethodSpec().bilingualEnglishEnabled)
         if (_keyboardInputMode.value == KeyboardInputMode.Number ||
             activeSpecialField == SpecialFieldKind.Email ||
-            english?.word?.isNotEmpty() == true
+            composingEnglish
         ) {
             _chinesePunctuation.value = false
             return
         }
-        val text = textBefore ?: editor.getTextBeforeCursor(64)
+        val rawText = textBefore ?: editor.getTextBeforeCursor(64)
+        val text = if (quick.hasActiveInput() && !quick.activeMethodSpec().bilingualEnglishEnabled) {
+            rawText?.removeSuffix(quick.getComposingText())
+        } else {
+            rawText
+        }
         _chinesePunctuation.value = SmartPunctuation.isChineseContext(
             text, _keyboardInputMode.value,
-            isComposingQuick = quick.hasActiveInput(),
+            isComposingQuick = quick.hasActiveInput() && quick.activeMethodSpec().bilingualEnglishEnabled,
             isComposingEnglish = false,
         )
     }
@@ -225,6 +246,7 @@ internal class KeyboardSessionController(
         emailBottomRow = emailBottomRow.value,
         chinesePunctuation = chinesePunctuation.value,
         swipeEnabled = _swipeEnabled.value,
+        activeTableMethodId = _activeTableMethodId.value,
         handwritingBusy = handwritingRecognizing.value,
         handwritingError = handwritingError.value,
         handwritingSession = handwritingSession.value,
@@ -275,7 +297,8 @@ internal class KeyboardSessionController(
 
     private fun isLayoutSupported(mode: KeyboardInputMode, enabled: Set<String>): Boolean =
         when (mode) {
-            KeyboardInputMode.Quick -> enabled.contains(KeyboardSettings.LAYOUT_QUICK)
+            KeyboardInputMode.Quick -> com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+                .allTableMethods().any { it.id in enabled }
             KeyboardInputMode.AlphaNum -> enabled.contains(KeyboardSettings.LAYOUT_ENGLISH)
             KeyboardInputMode.Handwriting -> enabled.contains(KeyboardSettings.LAYOUT_HANDWRITING)
             KeyboardInputMode.Number -> true
@@ -283,7 +306,8 @@ internal class KeyboardSessionController(
 
     private fun defaultInputMode(enabled: Set<String>): KeyboardInputMode =
         when {
-            enabled.contains(KeyboardSettings.LAYOUT_QUICK) -> KeyboardInputMode.Quick
+            com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+                .allTableMethods().any { it.id in enabled } -> KeyboardInputMode.Quick
             enabled.contains(KeyboardSettings.LAYOUT_ENGLISH) -> KeyboardInputMode.AlphaNum
             enabled.contains(KeyboardSettings.LAYOUT_HANDWRITING) -> KeyboardInputMode.Handwriting
             else -> KeyboardInputMode.Quick
@@ -301,7 +325,11 @@ internal class KeyboardSessionController(
         manualShift = false
         if (!restarting) userEditedCurrentField = false
         systemSubtypeId?.let { id ->
-            KeyboardSubtypes.mode(id, settings.enabledLayouts())?.let { lastUserSelectedLayout = it }
+            val enabled = settings.enabledLayouts()
+            KeyboardSubtypes.tableMethodId(id, enabled)?.let { methodId ->
+                applyTableMethod(methodId)
+            }
+            KeyboardSubtypes.mode(id, enabled)?.let { lastUserSelectedLayout = it }
         }
         boundaryQueue?.discard()
         if (restarting) finishEnglishLiteral() else english?.reset()
@@ -325,7 +353,9 @@ internal class KeyboardSessionController(
         currentEditorInfo = info
         manualShift = false
         _keyboardSession.value++
-        quick.setVersion(settings.quickVersion())
+        if (quick.activeMethodSpec().id == KeyboardSettings.LAYOUT_QUICK) {
+            quick.setVersion(settings.quickVersion())
+        }
         updateEditorPresentation(info)
         ensureValidInputMode()
         suggestions.onInputStarted()
@@ -350,6 +380,16 @@ internal class KeyboardSessionController(
         if (!isLayoutSupported(_keyboardInputMode.value, enabledLayouts)) {
             _keyboardInputMode.value = defaultInputMode(enabledLayouts)
         }
+        ensureValidTableMethod(enabledLayouts)
+    }
+
+    private fun ensureValidTableMethod(enabledLayouts: Set<String>) {
+        if (_keyboardInputMode.value != KeyboardInputMode.Quick) return
+        if (_activeTableMethodId.value in enabledLayouts) return
+        com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+            .allTableMethods()
+            .firstOrNull { it.id in enabledLayouts }
+            ?.let { applyTableMethod(it.id) }
     }
 
     fun onFinishInput() {
@@ -443,8 +483,10 @@ internal class KeyboardSessionController(
     }
 
     private fun inspectCursorWord() {
-        if (inputViewVisible && editorAllowsEnglish &&
-            _keyboardInputMode.value in listOf(KeyboardInputMode.AlphaNum, KeyboardInputMode.Quick) &&
+        val mode = _keyboardInputMode.value
+        val allowsCursorEnglish = mode == KeyboardInputMode.AlphaNum ||
+            (mode == KeyboardInputMode.Quick && quick.activeMethodSpec().bilingualEnglishEnabled)
+        if (inputViewVisible && editorAllowsEnglish && allowsCursorEnglish &&
             !quick.hasActiveInput()) english?.inspectWordAtCursor()
     }
 
@@ -485,6 +527,7 @@ internal class KeyboardSessionController(
         if (coordinator.inspectingWord) coordinator.reset()
         if (coordinator.word.isEmpty()) return false
         val wasQuick = coordinator.quick
+        if (wasQuick && !quick.activeMethodSpec().bilingualEnglishEnabled) return false
         val finished = coordinator.finish(delimiter, correct = autocorrectActive(),
             chineseMatch = wasQuick && quick.hasChineseCodeMatch())
         if (wasQuick) quick.completeExternalCommit()
@@ -604,7 +647,7 @@ internal class KeyboardSessionController(
     }
 
     fun onSwipeGesture(centersPx: FloatArray, pointsXyt: FloatArray) {
-        if (!editorAllowsEnglish || (textPanel != KeyboardInputMode.AlphaNum && textPanel != KeyboardInputMode.Quick)) return
+        if (!isSwipeAllowedForMode(textPanel)) return
         val coordinator = english ?: return
         if (queueEditorAction { onSwipeGesture(centersPx, pointsXyt) }) return
         voice.interrupt()
@@ -655,10 +698,21 @@ internal class KeyboardSessionController(
     }
 
     fun sendSpace() {
-        if (queueEditorAction { sendSpace() } || waitForBoundary { sendSpace() }) return
+        val tableCommitsOnSpace = quick.hasActiveInput() &&
+            quick.activeMethodSpec().spaceBehavior == com.madeinhk.cantonesevoicekeyboard.ime.SpaceKeyBehavior.CommitFirstCandidateOrSpace
+        if (queueEditorAction { sendSpace() } || (!tableCommitsOnSpace && waitForBoundary { sendSpace() })) return
         voice.interrupt()
         suggestions.onUserTyped()
         pendingTouch = null
+        if (tableCommitsOnSpace) {
+            userEditedCurrentField = true
+            english?.reset()
+            quick.onSpace()
+            refreshPunctuation()
+            refreshAutoCapitalization()
+            refreshSpecialFieldCandidates()
+            return
+        }
         if (finishEnglishBoundary(" ")) { userEditedCurrentField = true; refreshPredictions(); return }
         if (quick.hasActiveInput()) {
             userEditedCurrentField = true
@@ -798,8 +852,26 @@ internal class KeyboardSessionController(
     fun selectHandwritingCandidate(text: String) = selectCandidate(text)
 
     fun onSystemSubtypeSelected(subtypeId: Int) {
-        val mode = KeyboardSubtypes.mode(subtypeId, settings.enabledLayouts()) ?: return
+        val enabled = settings.enabledLayouts()
+        KeyboardSubtypes.tableMethodId(subtypeId, enabled)?.let { methodId ->
+            selectTableMethod(methodId)
+            return
+        }
+        val mode = KeyboardSubtypes.mode(subtypeId, enabled) ?: return
         selectKeyboardInputMode(mode)
+    }
+
+    private fun applyTableMethod(methodId: String) {
+        val spec = com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry.findById(methodId) ?: return
+        val tableId = if (spec.id == KeyboardSettings.LAYOUT_QUICK) settings.quickVersion() else spec.defaultTableId
+        quick.setMethodSpec(spec, tableId)
+        _activeTableMethodId.value = spec.id
+        refreshSwipeEnabled()
+    }
+
+    fun selectTableMethod(methodId: String) {
+        applyTableMethod(methodId)
+        selectKeyboardInputMode(KeyboardInputMode.Quick)
     }
 
     fun selectKeyboardInputMode(mode: KeyboardInputMode) {
@@ -818,6 +890,7 @@ internal class KeyboardSessionController(
         lastUserSelectedLayout = mode
         _keyboardInputMode.value = mode
         textPanel = mode
+        refreshSwipeEnabled()
         refreshPredictions()
     }
 
@@ -843,7 +916,8 @@ internal class KeyboardSessionController(
         return when {
             lang == "en" && enabled.contains(KeyboardSettings.LAYOUT_ENGLISH) -> KeyboardInputMode.AlphaNum
             (lang == "zh" || lang == "yue") -> when {
-                enabled.contains(KeyboardSettings.LAYOUT_QUICK) -> KeyboardInputMode.Quick
+                com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
+                    .allTableMethods().any { it.id in enabled } -> KeyboardInputMode.Quick
                 enabled.contains(KeyboardSettings.LAYOUT_HANDWRITING) -> KeyboardInputMode.Handwriting
                 else -> null
             }
@@ -853,7 +927,6 @@ internal class KeyboardSessionController(
 
     private fun updateEditorPresentation(info: EditorInfo?) {
         editorAllowsEnglish = englishAllowed(info?.inputType)
-        _swipeEnabled.value = editorAllowsEnglish
         activeSpecialField = specialFieldKindFor(info?.inputType)
         _emailBottomRow.value = activeSpecialField == SpecialFieldKind.Email
         _numPadVariant.value = numPadVariantFor(info)
@@ -872,6 +945,8 @@ internal class KeyboardSessionController(
             }
         }
         textPanel = _keyboardInputMode.value
+        ensureValidTableMethod(settings.enabledLayouts())
+        refreshSwipeEnabled()
     }
 
     private fun finishSession(releaseModel: Boolean) {

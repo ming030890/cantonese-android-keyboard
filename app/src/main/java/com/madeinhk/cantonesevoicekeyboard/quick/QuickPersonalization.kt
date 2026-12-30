@@ -46,7 +46,7 @@ internal class QuickPersonalization(
                     repeat(size) {
                         val k = Key(input.readInt(), input.readUTF(), input.readUTF(), input.readUTF())
                         val s = Stat(input.readInt(), input.readDouble(), input.readLong())
-                        require(k.version in setOf(0, 3, 5) && k.code.length <= 4096 &&
+                        require(k.version >= 0 && k.code.length <= 4096 &&
                             (k.context.isEmpty() || k.context.length == 64) && k.text.length <= 4096 && isChinese(k.text) &&
                             s.count > 0 && s.weight.isFinite() && s.weight > 0 && s.time >= 0)
                         rows[k] = s
@@ -78,7 +78,7 @@ internal class QuickPersonalization(
             if (generation != expectedGeneration || !enabled) return
             val context = contextKey(left)
             val keys = mutableListOf(Key(0, "", context, text))
-            if (!code.isNullOrEmpty() && code.length <= 4096 && version in setOf(3, 5)) {
+            if (!code.isNullOrEmpty() && code.length <= 4096 && version > 0) {
                 val normalized = code.lowercase(Locale.ROOT)
                 keys += Key(version, normalized, "", text)
                 if (context.isNotEmpty()) keys += Key(version, normalized, context, text)

@@ -1,5 +1,7 @@
 package com.madeinhk.cantonesevoicekeyboard.ui.keyboard
 
+import com.madeinhk.cantonesevoicekeyboard.ime.QuickMethodSpec
+
 /**
  * Translates semantic virtual-button events into host callbacks.
  *
@@ -70,8 +72,8 @@ internal fun dispatchKeyboardText(
     text: String,
     onQuickKey: (String) -> Unit,
     onCommitText: (String) -> Unit,
+    acceptsTableKey: (String) -> Boolean = QuickMethodSpec::acceptsKey,
 ) {
-    if (mode == KeyboardInputMode.Quick && text.length == 1 &&
-        (text[0] in 'a'..'z' || text[0] in 'A'..'Z')) onQuickKey(text)
+    if (mode == KeyboardInputMode.Quick && acceptsTableKey(text)) onQuickKey(text)
     else onCommitText(text)
 }

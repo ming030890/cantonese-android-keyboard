@@ -21,21 +21,65 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.madeinhk.cantonesevoicekeyboard.R
+import com.madeinhk.cantonesevoicekeyboard.ime.GridKeySpec
+import com.madeinhk.cantonesevoicekeyboard.ime.KeyboardLayoutSpec
+import com.madeinhk.cantonesevoicekeyboard.ime.QuickMethodSpec
 import com.madeinhk.cantonesevoicekeyboard.theme.BrandTheme
 
 private val AlphaRowSpacing = 0.dp
 
-private val CangjieRadicals = mapOf(
-    "q" to "手", "w" to "田", "e" to "水", "r" to "口", "t" to "廿",
-    "y" to "卜", "u" to "山", "i" to "戈", "o" to "人", "p" to "心",
-    "a" to "日", "s" to "尸", "d" to "木", "f" to "火", "g" to "土",
-    "h" to "竹", "j" to "十", "k" to "大", "l" to "中",
-    "z" to "重", "x" to "難", "c" to "金", "v" to "女", "b" to "月",
-    "n" to "弓", "m" to "一"
-)
-
 @Composable
 fun QuickPanel(
+    rowHeight: Dp,
+    modifier: Modifier = Modifier,
+    keyRegistry: KeyboardKeyRegistry,
+    isUppercase: Boolean,
+    isCapsLock: Boolean = false,
+    standardKeyTouchWidth: Dp,
+) {
+    TableKeyboardPanel(
+        layout = QuickMethodSpec.layout,
+        rowHeight = rowHeight,
+        modifier = modifier,
+        keyRegistry = keyRegistry,
+        isUppercase = isUppercase,
+        isCapsLock = isCapsLock,
+        standardKeyTouchWidth = standardKeyTouchWidth,
+    )
+}
+
+@Composable
+fun TableKeyboardPanel(
+    layout: KeyboardLayoutSpec,
+    rowHeight: Dp,
+    modifier: Modifier = Modifier,
+    keyRegistry: KeyboardKeyRegistry,
+    isUppercase: Boolean,
+    isCapsLock: Boolean = false,
+    standardKeyTouchWidth: Dp,
+) {
+    when (layout) {
+        is KeyboardLayoutSpec.Qwerty -> QwertyTablePanel(
+            layout = layout,
+            rowHeight = rowHeight,
+            modifier = modifier,
+            keyRegistry = keyRegistry,
+            isUppercase = isUppercase,
+            isCapsLock = isCapsLock,
+            standardKeyTouchWidth = standardKeyTouchWidth,
+        )
+        is KeyboardLayoutSpec.Grid -> GridTablePanel(
+            layout = layout,
+            rowHeight = rowHeight,
+            modifier = modifier,
+            keyRegistry = keyRegistry,
+        )
+    }
+}
+
+@Composable
+private fun QwertyTablePanel(
+    layout: KeyboardLayoutSpec.Qwerty,
     rowHeight: Dp,
     modifier: Modifier = Modifier,
     keyRegistry: KeyboardKeyRegistry,
@@ -49,23 +93,31 @@ fun QuickPanel(
     ) {
         QuickKeyRow(
             rowHeight = rowHeight,
-            labels = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+            labels = layout.topRow,
+            subLabels = layout.keySubLabels,
+            radicalPrimary = layout.radicalPrimary,
             uppercase = isUppercase,
             keyRegistry = keyRegistry,
-            rowId = "quick.row0",
+            rowId = "${layout.idPrefix}.row0",
             standardKeyTouchWidth = standardKeyTouchWidth,
         )
         QuickKeyRow(
             rowHeight = rowHeight,
-            labels = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+            labels = layout.middleRow,
+            subLabels = layout.keySubLabels,
+            radicalPrimary = layout.radicalPrimary,
             uppercase = isUppercase,
             leadingWeight = 0.5f,
             trailingWeight = 0.5f,
             keyRegistry = keyRegistry,
-            rowId = "quick.row1",
+            rowId = "${layout.idPrefix}.row1",
             standardKeyTouchWidth = standardKeyTouchWidth,
         )
         QuickBottomLetterRow(
+            idPrefix = layout.idPrefix,
+            labels = layout.bottomRow,
+            subLabels = layout.keySubLabels,
+            radicalPrimary = layout.radicalPrimary,
             isUppercase = isUppercase,
             isCapsLock = isCapsLock,
             keyRegistry = keyRegistry,
@@ -75,9 +127,116 @@ fun QuickPanel(
 }
 
 @Composable
+private fun GridTablePanel(
+    layout: KeyboardLayoutSpec.Grid,
+    rowHeight: Dp,
+    modifier: Modifier = Modifier,
+    keyRegistry: KeyboardKeyRegistry,
+) {
+    val keyboardColors = BrandTheme.colors
+    val keyboardTypography = BrandTheme.typography
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(AlphaRowSpacing),
+    ) {
+        layout.rows.forEachIndexed { rowIndex, keys ->
+            val rowId = "${layout.idPrefix}.row$rowIndex"
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(rowHeight),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                keys.forEach { spec ->
+                    GridTableKey(
+                        spec = spec,
+                        rowId = rowId,
+                        keyRegistry = keyRegistry,
+                        modifier = Modifier.weight(spec.weight),
+                        backgroundColor = if (spec.isModifierStyle) {
+                            keyboardColors.keyboardModifierKeySurface
+                        } else {
+                            keyboardColors.keyboardKeySurface
+                        },
+                        textColor = keyboardColors.keyboardKeyOnSurface,
+                        textStyle = keyboardTypography.keyboardKey,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridTableKey(
+    spec: GridKeySpec,
+    rowId: String,
+    keyRegistry: KeyboardKeyRegistry,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color,
+    textColor: Color,
+    textStyle: androidx.compose.ui.text.TextStyle,
+) {
+    val key = keyRegistry.key(
+        id = spec.id,
+        data = KeyData(
+            keyId = spec.id,
+            kind = spec.kind,
+            text = spec.keyCode ?: spec.label.takeIf { spec.kind == KeyboardKeyKind.Text },
+            repeatable = spec.repeatable,
+            rolloverEligible = spec.kind == KeyboardKeyKind.Text,
+        ),
+        rowId = rowId,
+    )
+    KeyVisual(
+        key = key,
+        keyRegistry = keyRegistry,
+        modifier = modifier.fillMaxHeight(),
+        backgroundColor = backgroundColor,
+    ) {
+        if (spec.kind == KeyboardKeyKind.Delete) {
+            BackspaceIcon(
+                modifier = Modifier.size(22.dp),
+                color = textColor,
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (spec.subLabel.isNotEmpty()) {
+                    Text(
+                        text = spec.subLabel,
+                        color = textColor.copy(alpha = 0.5f),
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 4.dp, end = 5.dp),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                Text(
+                    text = spec.label,
+                    color = textColor,
+                    style = textStyle.copy(
+                        fontSize = if (spec.isModifierStyle) 20.sp else 24.sp,
+                        fontWeight = if (spec.isModifierStyle) FontWeight.Normal else FontWeight.Medium,
+                        fontFeatureSettings = "palt",
+                        textAlign = TextAlign.Center,
+                    ),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun QuickKeyRow(
     rowHeight: Dp,
     labels: List<String>,
+    subLabels: Map<String, String>,
+    radicalPrimary: Boolean = false,
     uppercase: Boolean,
     keyRegistry: KeyboardKeyRegistry,
     rowId: String,
@@ -97,7 +256,9 @@ private fun QuickKeyRow(
         }
         labels.forEachIndexed { index, letter ->
             val commitValue = if (uppercase) letter.uppercase() else letter
-            val radical = CangjieRadicals[letter].orEmpty()
+            val radical = subLabels[letter].orEmpty()
+            val primaryText = if (radicalPrimary && radical.isNotEmpty()) radical else commitValue
+            val secondaryText = if (radicalPrimary && radical.isNotEmpty()) commitValue else radical
             QuickCharacterKey(
                 key = keyRegistry.key(
                     id = "$rowId.$index",
@@ -110,8 +271,8 @@ private fun QuickKeyRow(
                 ),
                 keyRegistry = keyRegistry,
                 modifier = Modifier.width(standardKeyTouchWidth),
-                label = commitValue,
-                radical = radical,
+                label = primaryText,
+                radical = secondaryText,
             )
         }
         if (trailingWeight > 0f) {
@@ -122,12 +283,17 @@ private fun QuickKeyRow(
 
 @Composable
 private fun QuickBottomLetterRow(
+    idPrefix: String,
+    labels: List<String>,
+    subLabels: Map<String, String>,
+    radicalPrimary: Boolean = false,
     rowHeight: Dp,
     isUppercase: Boolean,
     isCapsLock: Boolean = false,
     keyRegistry: KeyboardKeyRegistry,
 ) {
     val keyboardColors = BrandTheme.colors
+    val rowId = "$idPrefix.row2"
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -137,13 +303,13 @@ private fun QuickBottomLetterRow(
     ) {
         KeyVisual(
             key = keyRegistry.key(
-                id = "quick.shift",
+                id = "$idPrefix.shift",
                 data = KeyData(
-                    keyId = "quick.shift",
+                    keyId = "$idPrefix.shift",
                     kind = KeyboardKeyKind.Shift,
                     rolloverEligible = false,
                 ),
-                rowId = "quick.row2",
+                rowId = rowId,
             ),
             keyRegistry = keyRegistry,
             modifier = Modifier.weight(KeyboardUiDefaults.FunctionKeyWidthFactor),
@@ -156,35 +322,37 @@ private fun QuickBottomLetterRow(
                 capsLock = isCapsLock,
             )
         }
-        listOf("z", "x", "c", "v", "b", "n", "m").forEachIndexed { index, letter ->
+        labels.forEachIndexed { index, letter ->
             val commitValue = if (isUppercase) letter.uppercase() else letter
-            val radical = CangjieRadicals[letter].orEmpty()
+            val radical = subLabels[letter].orEmpty()
+            val primaryText = if (radicalPrimary && radical.isNotEmpty()) radical else commitValue
+            val secondaryText = if (radicalPrimary && radical.isNotEmpty()) commitValue else radical
             QuickCharacterKey(
                 key = keyRegistry.key(
-                    id = "quick.row2.$index",
+                    id = "$rowId.$index",
                     data = KeyData(
-                        keyId = "quick.row2.$index",
+                        keyId = "$rowId.$index",
                         kind = KeyboardKeyKind.Text,
                         text = commitValue,
                     ),
-                    rowId = "quick.row2",
+                    rowId = rowId,
                 ),
                 keyRegistry = keyRegistry,
                 modifier = Modifier.weight(KeyboardUiDefaults.StandardKeyWidthFactor),
-                label = commitValue,
-                radical = radical,
+                label = primaryText,
+                radical = secondaryText,
             )
         }
         KeyVisual(
             key = keyRegistry.key(
-                id = "quick.delete",
+                id = "$idPrefix.delete",
                 data = KeyData(
-                    keyId = "quick.delete",
+                    keyId = "$idPrefix.delete",
                     kind = KeyboardKeyKind.Delete,
                     repeatable = true,
                     rolloverEligible = false,
                 ),
-                rowId = "quick.row2",
+                rowId = rowId,
             ),
             keyRegistry = keyRegistry,
             modifier = Modifier.weight(KeyboardUiDefaults.FunctionKeyWidthFactor),
@@ -316,10 +484,17 @@ fun QuickBottomRow(
     modeSwitchTarget: String = "number.chinese",
     commaValue: String = "，",
     periodValue: String = "。",
+    spaceLabel: String? = null,
+    centerCjkPunctuation: Boolean = false,
 ) {
     val keyboardColors = BrandTheme.colors
     val keyboardTypography = BrandTheme.typography
     val primaryColor = MaterialTheme.colorScheme.primary
+    val punctuationStyle = if (centerCjkPunctuation) {
+        keyboardTypography.keyboardUtilityKey.copy(fontFeatureSettings = "palt", textAlign = TextAlign.Center)
+    } else {
+        keyboardTypography.keyboardUtilityKey
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -361,7 +536,7 @@ fun QuickBottomRow(
             Text(
                 text = commaValue,
                 color = keyboardColors.keyboardKeyOnSurface,
-                style = keyboardTypography.keyboardUtilityKey,
+                style = punctuationStyle,
             )
         }
 
@@ -390,7 +565,7 @@ fun QuickBottomRow(
             modifier = Modifier.weight(4.6f),
         ) {
             Text(
-                text = stringResource(R.string.keyboard_key_space),
+                text = spaceLabel ?: stringResource(R.string.keyboard_key_space),
                 color = keyboardColors.keyboardKeyOnSurface,
                 style = keyboardTypography.keyboardSpaceKey,
             )
@@ -409,7 +584,7 @@ fun QuickBottomRow(
             Text(
                 text = periodValue,
                 color = keyboardColors.keyboardKeyOnSurface,
-                style = keyboardTypography.keyboardUtilityKey,
+                style = punctuationStyle,
             )
         }
 

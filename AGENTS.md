@@ -79,6 +79,10 @@ Exercise the production controller and key receiver with fake platform/model dep
 Assert committed/composing editor text, resulting candidates, and toolbar presentation.
 Use an injected test dispatcher and advance virtual time for asynchronous sequences.
 
+Every input method (including new ones like Cangjie, Stroke, etc.) MUST have both:
+1. An end-to-end input-sequence test via `KeyboardScenario` verifying typed key sequences produce the expected candidates and final committed editor text.
+2. A screenshot test under `app/src/screenshotTest/` rendering the input method layout and verified via `./gradlew :app:verifyKeyboard`.
+
 When visible behavior changes, render the resulting scenario snapshot in screenshot tests.
 Update only the intended baselines, inspect the generated images yourself, then validate
 separately. Never update baselines just to silence a failing test. Do not hand routine

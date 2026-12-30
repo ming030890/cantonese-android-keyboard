@@ -119,13 +119,13 @@ internal class EnglishInputCoordinator(
         val id = ++request
         candidateRequest = if (text.isNotEmpty()) id else null
         resultWord = null; prediction = EnglishPrediction()
+        val allowEnglish = if (input != null) quickEnglishEnabled() && eligible() else eligible()
         if (text.isNotEmpty()) {
-            _candidates.value = listOf(HandwritingCandidate(text, 0))
-            if (input != null) joinedQuick?.publishLiteral(input)
+            _candidates.value = if (input == null || allowEnglish) listOf(HandwritingCandidate(text, 0)) else emptyList()
+            if (input != null && allowEnglish) joinedQuick?.publishLiteral(input)
         }
         val token = backend.newRequest()
         nativeRequest = token
-        val allowEnglish = if (input != null) quickEnglishEnabled() && eligible() else eligible()
         val geometry = centers.copyOf()
         val points = FloatArray(text.length * 2) { Float.NaN }
         taps.forEachIndexed { i, tap ->
@@ -169,7 +169,10 @@ internal class EnglishInputCoordinator(
         scope.launch {
             val result = lookup.await()
             if (closed || request != id || word != text) return@launch
-            val combined = joined ?: JoinedSuggestions(display = listOf(text).filter(String::isNotEmpty), codeLength = text.length)
+            val combined = joined ?: JoinedSuggestions(
+                display = if (input != null && !allowEnglish) emptyList() else listOf(text).filter(String::isNotEmpty),
+                codeLength = text.length,
+            )
             publishUnified(id, text, result ?: EnglishPrediction(), combined, input)
         }
     }

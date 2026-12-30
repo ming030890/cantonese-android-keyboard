@@ -184,7 +184,25 @@ private fun KeyboardLayoutsRowContent(
         } else null
     )
 
-    // 3. Handwriting
+    // 3. Cangjie (倉頡 5 + English)
+    val isCangjieSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_CANGJIE)
+    KeyboardLayoutItem(
+        title = stringResource(R.string.settings_layout_cangjie),
+        isSelected = isCangjieSelected,
+        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_CANGJIE) },
+        preview = { MiniQuickPreview() }
+    )
+
+    // 4. Stroke (筆畫)
+    val isStrokeSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_STROKE)
+    KeyboardLayoutItem(
+        title = stringResource(R.string.settings_layout_stroke),
+        isSelected = isStrokeSelected,
+        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_STROKE) },
+        preview = { MiniStrokePreview() }
+    )
+
+    // 5. Handwriting
     val isHandwritingSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_HANDWRITING)
     KeyboardLayoutItem(
         title = stringResource(R.string.settings_layout_handwriting),
@@ -463,6 +481,57 @@ fun MiniHandwritingPreview() {
             MiniKeyCap(text = "🌐", modifier = Modifier.weight(0.9f), textSize = 4.5.sp)
             MiniKeyCap(text = "English", modifier = Modifier.weight(3.6f), textSize = 5.sp)
             MiniKeyCap(text = "⌫", modifier = Modifier.weight(1.1f), textSize = 6.sp)
+            MiniKeyCap(text = "↵", modifier = Modifier.weight(1.2f), textSize = 6.sp)
+        }
+    }
+}
+
+/**
+ * Miniature Stroke (筆畫) 9-key grid layout preview.
+ */
+@Composable
+fun MiniStrokePreview() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MiniGridIcon()
+            MiniMicIcon()
+        }
+
+        val rows = listOf(
+            listOf("一", "丨", "丿", "⌫"),
+            listOf("丶", "乙", "＊", "、"),
+            listOf("！", "？", "：", "；"),
+        )
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                row.forEach { label ->
+                    MiniKeyCap(text = label, modifier = Modifier.weight(1f), textSize = 6.sp)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MiniKeyCap(text = "?123", modifier = Modifier.weight(1.4f), textSize = 4.5.sp)
+            MiniKeyCap(text = "，", modifier = Modifier.weight(0.9f))
+            MiniKeyCap(text = "空格", modifier = Modifier.weight(3.6f), textSize = 5.sp)
+            MiniKeyCap(text = "。", modifier = Modifier.weight(0.9f))
             MiniKeyCap(text = "↵", modifier = Modifier.weight(1.2f), textSize = 6.sp)
         }
     }

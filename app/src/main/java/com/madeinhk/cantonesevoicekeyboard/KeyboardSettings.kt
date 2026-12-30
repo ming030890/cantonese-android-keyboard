@@ -44,10 +44,14 @@ object KeyboardSettings {
     const val LAYOUT_ENGLISH = "english"
     const val LAYOUT_HANDWRITING = "handwriting"
     const val LAYOUT_QUICK = "quick"
+    const val LAYOUT_CANGJIE = "cangjie"
+    const val LAYOUT_STROKE = "stroke"
 
     const val QUICK_VERSION_3 = 3
     const val QUICK_VERSION_5 = 5
     const val DEFAULT_QUICK_VERSION = QUICK_VERSION_3
+    const val CANGJIE_TABLE_ID = 15
+    const val STROKE_TABLE_ID = 20
 
     val DEFAULT_LAYOUTS = setOf(LAYOUT_HANDWRITING)
 

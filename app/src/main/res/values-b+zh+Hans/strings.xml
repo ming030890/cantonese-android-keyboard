@@ -122,6 +122,8 @@
     <string name="settings_layout_qwerty">英文</string>
     <string name="settings_layout_handwriting">手写</string>
     <string name="settings_layout_quick">速成</string>
+    <string name="settings_layout_cangjie">仓颉</string>
+    <string name="settings_layout_stroke">笔画</string>
     <string name="settings_keyboards_header">键盘</string>
     <string name="settings_layout_specific_header">%1$s设置</string>
     <string name="settings_feature_voice_typing">可使用语音输入</string>
@@ -136,6 +138,8 @@
     <string name="settings_autocap_desc">每句开头自动使用大写英文字母。</string>
     <string name="settings_at_least_one_layout">请保留至少一个已启用的键盘。</string>
     <string name="subtype_quick">粤语 — 速成（含英文）</string>
+    <string name="subtype_cangjie">粤语 — 仓颉（含英文）</string>
+    <string name="subtype_stroke">粤语 — 笔画</string>
     <string name="subtype_handwriting">粤语 — 手写</string>
     <string name="settings_system_layouts">Android 键盘设置</string>
     <string name="settings_system_layouts_description">选择在 Android 键盘切换列表中显示的键盘。</string>
