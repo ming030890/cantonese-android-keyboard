@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 新增倉頡（五代，支援中英混打及滑行輸入）及筆畫（九宮格五筆畫連通配鍵）輸入法。\n• 全新設定頁雙欄鍵盤選擇器，一目了然切換英文、速成、倉頡、筆畫及手寫。\n• 優化深色模式鍵帽對比度及中文標點對齊顯示。"
+  },
+  {
+    "language": "en-US",
+    "text": "• Added Cangjie 5 (with bilingual English typing & swipe) and Stroke (9-key five-stroke pad with wildcard key) input methods.\n• Redesigned the Settings keyboard selector into a 2-column grid showing English, Quick, Cangjie, Stroke, and Handwriting at a glance.\n• Improved dark-mode keycap contrast and CJK punctuation optical centering."
+  }
+]
