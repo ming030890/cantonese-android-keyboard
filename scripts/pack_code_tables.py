@@ -9,7 +9,8 @@ import struct
 from collections import defaultdict
 
 CTBL_MAGIC = b"CTBL"
-CTBL_VERSION = 1
+CTBL_VERSION = 2
+V2_HEADER_SIZE = 16
 
 STROKE_MAP = {
     "h": "1",  # 橫 一
@@ -53,18 +54,24 @@ def parse_rime_dict(path: pathlib.Path) -> list[tuple[str, str]]:
 
 def write_ctbl(entries: dict[str, list[str]], out_path: pathlib.Path) -> tuple[int, int]:
     sorted_items = sorted((code, vals) for code, vals in entries.items() if vals)
-    buf = bytearray()
-    buf.extend(CTBL_MAGIC)
-    buf.extend(struct.pack(">II", CTBL_VERSION, len(sorted_items)))
+    index = bytearray()
+    pool = bytearray()
     total_chars = 0
     for code, vals in sorted_items:
         code_bytes = code.encode("utf-8")
         val_bytes = "\0".join(vals).encode("utf-8")
-        buf.extend(struct.pack(">H", len(code_bytes)))
-        buf.extend(code_bytes)
-        buf.extend(struct.pack(">I", len(val_bytes)))
-        buf.extend(val_bytes)
+        code_off = len(pool)
+        pool.extend(code_bytes)
+        val_off = len(pool)
+        pool.extend(val_bytes)
+        index.extend(struct.pack(">IIII", code_off, len(code_bytes), val_off, len(val_bytes)))
         total_chars += len(vals)
+    pool_offset = V2_HEADER_SIZE + len(index)
+    buf = bytearray()
+    buf.extend(CTBL_MAGIC)
+    buf.extend(struct.pack(">III", CTBL_VERSION, len(sorted_items), pool_offset))
+    buf.extend(index)
+    buf.extend(pool)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(buf)
     return len(sorted_items), total_chars

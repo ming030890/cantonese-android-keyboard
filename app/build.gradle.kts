@@ -110,6 +110,7 @@ android {
         )
         ignores.add("typing")
         ignoreAssetsPattern = ignores.joinToString(":")
+        noCompress += listOf("ctbl")
     }
 
     packaging {

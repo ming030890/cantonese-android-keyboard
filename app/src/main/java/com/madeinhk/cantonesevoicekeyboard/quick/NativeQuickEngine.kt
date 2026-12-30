@@ -16,6 +16,7 @@ internal interface QuickCandidateEngine : AutoCloseable {
     fun predictions(left: String, right: String, limit: Int): List<QuickCandidate> = emptyList()
     fun languageEvidence(code: String, left: String, right: String, chinese: String): QuickLanguageEvidence? = null
     fun registerTable(tableId: Int, data: ByteArray, metaJson: String = ""): Boolean = false
+    fun registerTableFd(tableId: Int, fd: Int, offset: Long, length: Long, metaJson: String = ""): Boolean = false
     override fun close() {}
 }
 
@@ -37,7 +38,7 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
             }
             return fromBytes(read("quick/quick3.bin"),read("quick/quick5.bin"),neural,
                 runCatching {read("handwriting/lm_csr.bin")}.getOrElse {ByteArray(0)},read("handwriting/labels.txt"))
-                .also { registerExtraTables(it, ::read) }
+                .also { registerExtraTablesFromAssets(it, assets, ::read) }
         }
 
         /** Same JNI constructor for packaged assets and host integration checks. */
@@ -45,6 +46,38 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
             fromBytes(read("quick/quick3.bin"),read("quick/quick5.bin"),read(modelAsset),
                 runCatching {read("handwriting/lm_csr.bin")}.getOrElse {ByteArray(0)},read("handwriting/labels.txt"))
                 .also { registerExtraTables(it, read) }
+
+        private fun registerExtraTablesFromAssets(
+            engine: NativeQuickEngine,
+            assets: android.content.res.AssetManager,
+            read: (String) -> ByteArray,
+        ) {
+            for (variant in InputMethodRegistry.extraTableVariants()) {
+                val metaJson = variant.meta?.toJson().orEmpty()
+                val mapped = runCatching {
+                    assets.openFd(variant.assetPath).use { afd ->
+                        engine.registerTableFd(
+                            tableId = variant.tableId,
+                            fd = afd.parcelFileDescriptor.fd,
+                            offset = afd.startOffset,
+                            length = afd.length,
+                            metaJson = metaJson,
+                        )
+                    }
+                }.getOrDefault(false)
+                if (!mapped) {
+                    runCatching {
+                        engine.registerTable(
+                            tableId = variant.tableId,
+                            data = read(variant.assetPath),
+                            metaJson = metaJson,
+                        )
+                    }.onFailure {
+                        Log.w("NativeQuickEngine", "Optional code table ${variant.assetPath} unavailable", it)
+                    }
+                }
+            }
+        }
 
         private fun registerExtraTables(engine: NativeQuickEngine, read: (String) -> ByteArray) {
             for (variant in InputMethodRegistry.extraTableVariants()) {
@@ -72,6 +105,7 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
             code: String, left: String, right: String, preview: Boolean): Array<String>?
         @JvmStatic private external fun nativePredictions(handle: Long, left: String, right: String, limit: Int): Array<String>?
         @JvmStatic private external fun nativeRegisterTable(handle: Long, tableId: Int, data: ByteArray, metaJson: String): Boolean
+        @JvmStatic private external fun nativeRegisterTableFd(handle: Long, tableId: Int, fd: Int, offset: Long, length: Long, metaJson: String): Boolean
         @JvmStatic private external fun nativeDestroy(handle: Long)
         @JvmStatic private external fun nativeLanguageEvidence(handle: Long, code: String, left: String,
             right: String, chinese: String): String?
@@ -105,6 +139,11 @@ internal class NativeQuickEngine private constructor(@Volatile private var handl
     @Synchronized override fun registerTable(tableId: Int, data: ByteArray, metaJson: String): Boolean {
         check(handle != 0L) { "Quick engine closed" }
         return nativeRegisterTable(handle, tableId, data, metaJson)
+    }
+
+    @Synchronized override fun registerTableFd(tableId: Int, fd: Int, offset: Long, length: Long, metaJson: String): Boolean {
+        check(handle != 0L) { "Quick engine closed" }
+        return nativeRegisterTableFd(handle, tableId, fd, offset, length, metaJson)
     }
 
     @Synchronized override fun close() {

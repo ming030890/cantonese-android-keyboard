@@ -38,19 +38,35 @@ class CangjieAndStrokeEndToEndScenarioTest {
             val buf = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
             buf.position(4)
             val version = buf.int
-            require(version == 1) { "Unsupported CTBL version: $version" }
             val count = buf.int
             val list = ArrayList<Entry>(count)
-            repeat(count) {
-                val codeLen = buf.short.toInt() and 0xFFFF
-                val codeBytes = ByteArray(codeLen)
-                buf.get(codeBytes)
-                val code = String(codeBytes, Charsets.UTF_8)
-                val valLen = buf.int
-                val valBytes = ByteArray(valLen)
-                buf.get(valBytes)
-                val vals = String(valBytes, Charsets.UTF_8).split('\u0000').filter(String::isNotEmpty)
-                list += Entry(code, vals)
+            when (version) {
+                1 -> repeat(count) {
+                    val codeLen = buf.short.toInt() and 0xFFFF
+                    val codeBytes = ByteArray(codeLen)
+                    buf.get(codeBytes)
+                    val code = String(codeBytes, Charsets.UTF_8)
+                    val valLen = buf.int
+                    val valBytes = ByteArray(valLen)
+                    buf.get(valBytes)
+                    val vals = String(valBytes, Charsets.UTF_8).split('\u0000').filter(String::isNotEmpty)
+                    list += Entry(code, vals)
+                }
+                2 -> {
+                    val poolOffset = buf.int
+                    repeat(count) {
+                        val codeOff = buf.int
+                        val codeLen = buf.int
+                        val valOff = buf.int
+                        val valLen = buf.int
+                        val code = String(bytes, poolOffset + codeOff, codeLen, Charsets.UTF_8)
+                        val vals = String(bytes, poolOffset + valOff, valLen, Charsets.UTF_8)
+                            .split('\u0000')
+                            .filter(String::isNotEmpty)
+                        list += Entry(code, vals)
+                    }
+                }
+                else -> error("Unsupported CTBL version: $version")
             }
             entries = list
         }
