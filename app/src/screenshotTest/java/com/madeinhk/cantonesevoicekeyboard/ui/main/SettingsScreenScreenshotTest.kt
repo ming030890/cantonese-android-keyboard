@@ -170,11 +170,17 @@ fun SettingsLegacySystemLayoutsScreenshot() {
 }
 
 @PreviewTest
-@Preview(name = "Settings all layouts light theme", widthDp = 412, heightDp = 1050)
+@Preview(name = "Settings all layouts light theme", widthDp = 412, heightDp = 1350)
 @Composable
 fun SettingsAllLayoutsLightScreenshot() {
     SettingsScreenScreenshotContent(
-        enabledLayouts = setOf(KeyboardSettings.LAYOUT_QUICK, KeyboardSettings.LAYOUT_ENGLISH, KeyboardSettings.LAYOUT_HANDWRITING),
+        enabledLayouts = setOf(
+            KeyboardSettings.LAYOUT_ENGLISH,
+            KeyboardSettings.LAYOUT_QUICK,
+            KeyboardSettings.LAYOUT_CANGJIE,
+            KeyboardSettings.LAYOUT_STROKE,
+            KeyboardSettings.LAYOUT_HANDWRITING,
+        ),
         darkTheme = false,
     )
 }

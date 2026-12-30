@@ -27,7 +27,7 @@ internal val MiniKeyboardBackground: Color
     @Composable get() = if (isSettingsLightTheme) Color(0xFFE2EBE5) else Color(0xFF141A17)
 
 internal val MiniKeySurface: Color
-    @Composable get() = if (isSettingsLightTheme) Color(0xFFFFFFFF) else Color(0xFF232B27)
+    @Composable get() = if (isSettingsLightTheme) Color(0xFFFFFFFF) else Color(0xFF2F3A34)
 
 internal val MintAccentColor: Color
     @Composable get() = if (isSettingsLightTheme) Color(0xFF286A46) else Color(0xFF9FD4B3)

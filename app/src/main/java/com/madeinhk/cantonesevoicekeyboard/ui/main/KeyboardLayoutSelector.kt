@@ -58,15 +58,13 @@ fun KeyboardLayoutsSelectorCard(
         border = BorderStroke(1.dp, CardBorderColor)
     ) {
         if (title == null) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                KeyboardLayoutsRowContent(
+                KeyboardLayoutsGridContent(
                     enabledLayouts = enabledLayouts,
                     onToggleLayout = onToggleLayout,
                     quickVersion = quickVersion,
@@ -129,15 +127,13 @@ fun KeyboardLayoutsSelectorCard(
                 }
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    KeyboardLayoutsRowContent(
+                    KeyboardLayoutsGridContent(
                         enabledLayouts = enabledLayouts,
                         onToggleLayout = onToggleLayout,
                         quickVersion = quickVersion,
@@ -151,65 +147,87 @@ fun KeyboardLayoutsSelectorCard(
 }
 
 @Composable
-private fun KeyboardLayoutsRowContent(
+private fun KeyboardLayoutsGridContent(
     enabledLayouts: Set<String>,
     onToggleLayout: (String) -> Unit,
     quickVersion: Int,
     onQuickVersionChange: (Int) -> Unit,
     showQuickVersionSelector: Boolean,
 ) {
-    // 1. QWERTY (English)
-    val isQwertySelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_ENGLISH)
-    KeyboardLayoutItem(
-        title = stringResource(R.string.settings_layout_qwerty),
-        isSelected = isQwertySelected,
-        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_ENGLISH) },
-        preview = { MiniQwertyPreview() }
-    )
+    // Row 1: English | Quick
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        val isQwertySelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_ENGLISH)
+        KeyboardLayoutItem(
+            title = stringResource(R.string.settings_layout_qwerty),
+            isSelected = isQwertySelected,
+            onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_ENGLISH) },
+            preview = { MiniQwertyPreview() },
+            modifier = Modifier.weight(1f)
+        )
 
-    // 2. Quick (Cantonese Quick + English)
-    val isQuickSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_QUICK)
-    KeyboardLayoutItem(
-        title = stringResource(R.string.settings_layout_quick),
-        isSelected = isQuickSelected,
-        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_QUICK) },
-        preview = { MiniQuickPreview() },
-        extraContent = if (isQuickSelected && showQuickVersionSelector) {
-            {
-                QuickVersionMiniPills(
-                    selectedVersion = quickVersion,
-                    onVersionChange = onQuickVersionChange
-                )
-            }
-        } else null
-    )
+        val isQuickSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_QUICK)
+        KeyboardLayoutItem(
+            title = stringResource(R.string.settings_layout_quick),
+            isSelected = isQuickSelected,
+            onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_QUICK) },
+            preview = { MiniQuickPreview() },
+            extraContent = if (isQuickSelected && showQuickVersionSelector) {
+                {
+                    QuickVersionMiniPills(
+                        selectedVersion = quickVersion,
+                        onVersionChange = onQuickVersionChange
+                    )
+                }
+            } else null,
+            modifier = Modifier.weight(1f)
+        )
+    }
 
-    // 3. Cangjie (倉頡 5 + English)
-    val isCangjieSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_CANGJIE)
-    KeyboardLayoutItem(
-        title = stringResource(R.string.settings_layout_cangjie),
-        isSelected = isCangjieSelected,
-        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_CANGJIE) },
-        preview = { MiniQuickPreview() }
-    )
+    // Row 2: Cangjie | Stroke
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        val isCangjieSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_CANGJIE)
+        KeyboardLayoutItem(
+            title = stringResource(R.string.settings_layout_cangjie),
+            isSelected = isCangjieSelected,
+            onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_CANGJIE) },
+            preview = { MiniCangjiePreview() },
+            modifier = Modifier.weight(1f)
+        )
 
-    // 4. Stroke (筆畫)
-    val isStrokeSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_STROKE)
-    KeyboardLayoutItem(
-        title = stringResource(R.string.settings_layout_stroke),
-        isSelected = isStrokeSelected,
-        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_STROKE) },
-        preview = { MiniStrokePreview() }
-    )
+        val isStrokeSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_STROKE)
+        KeyboardLayoutItem(
+            title = stringResource(R.string.settings_layout_stroke),
+            isSelected = isStrokeSelected,
+            onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_STROKE) },
+            preview = { MiniStrokePreview() },
+            modifier = Modifier.weight(1f)
+        )
+    }
 
-    // 5. Handwriting
-    val isHandwritingSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_HANDWRITING)
-    KeyboardLayoutItem(
-        title = stringResource(R.string.settings_layout_handwriting),
-        isSelected = isHandwritingSelected,
-        onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_HANDWRITING) },
-        preview = { MiniHandwritingPreview() }
-    )
+    // Row 3: Handwriting
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        val isHandwritingSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_HANDWRITING)
+        KeyboardLayoutItem(
+            title = stringResource(R.string.settings_layout_handwriting),
+            isSelected = isHandwritingSelected,
+            onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_HANDWRITING) },
+            preview = { MiniHandwritingPreview() },
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.weight(1f))
+    }
 }
 
 @Composable
@@ -259,13 +277,12 @@ fun KeyboardLayoutItem(
     preview: @Composable () -> Unit,
     enabled: Boolean = true,
     extraContent: (@Composable () -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier.width(148.dp)
 ) {
     val selectionIconColor = MintOnAccentColor
     val unselectedIconColor = PillUnselectedIcon
     Column(
         modifier = modifier
-            .width(148.dp)
             .clickable(enabled = enabled, onClick = onToggle),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -530,7 +547,7 @@ fun MiniStrokePreview() {
         ) {
             MiniKeyCap(text = "?123", modifier = Modifier.weight(1.4f), textSize = 4.5.sp)
             MiniKeyCap(text = "，", modifier = Modifier.weight(0.9f))
-            MiniKeyCap(text = "空格", modifier = Modifier.weight(3.6f), textSize = 5.sp)
+            MiniKeyCap(text = "筆畫", modifier = Modifier.weight(3.6f), textSize = 5.sp)
             MiniKeyCap(text = "。", modifier = Modifier.weight(0.9f))
             MiniKeyCap(text = "↵", modifier = Modifier.weight(1.2f), textSize = 6.sp)
         }
@@ -538,10 +555,21 @@ fun MiniStrokePreview() {
 }
 
 /**
+ * Cangjie (倉頡) layout preview with primary centered Cangjie radicals and subtle QWERTY hints.
+ */
+@Composable
+fun MiniCangjiePreview() {
+    MiniQuickPreview(radicalPrimary = true, spaceLabel = "倉頡")
+}
+
+/**
  * Quick (速成) layout preview with Cangjie radicals.
  */
 @Composable
-fun MiniQuickPreview() {
+fun MiniQuickPreview(
+    radicalPrimary: Boolean = false,
+    spaceLabel: String = "Space",
+) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
@@ -568,7 +596,11 @@ fun MiniQuickPreview() {
                 "y" to "卜", "u" to "山", "i" to "戈", "o" to "人", "p" to "心"
             )
             row1.forEach { (l, h) ->
-                MiniKeyWithHint(letter = l, hint = h, modifier = Modifier.weight(1f))
+                MiniKeyWithHint(
+                    letter = if (radicalPrimary) h else l,
+                    hint = if (radicalPrimary) l else h,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -585,7 +617,11 @@ fun MiniQuickPreview() {
                 "h" to "竹", "j" to "十", "k" to "大", "l" to "中"
             )
             row2.forEach { (l, h) ->
-                MiniKeyWithHint(letter = l, hint = h, modifier = Modifier.weight(1f))
+                MiniKeyWithHint(
+                    letter = if (radicalPrimary) h else l,
+                    hint = if (radicalPrimary) l else h,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -601,7 +637,11 @@ fun MiniQuickPreview() {
                 "n" to "弓", "m" to "一"
             )
             row3.forEach { (l, h) ->
-                MiniKeyWithHint(letter = l, hint = h, modifier = Modifier.weight(1f))
+                MiniKeyWithHint(
+                    letter = if (radicalPrimary) h else l,
+                    hint = if (radicalPrimary) l else h,
+                    modifier = Modifier.weight(1f),
+                )
             }
             MiniKeyCap(text = "⌫", modifier = Modifier.weight(1.2f), textSize = 6.sp)
         }
@@ -614,7 +654,7 @@ fun MiniQuickPreview() {
         ) {
             MiniKeyCap(text = "?123", modifier = Modifier.weight(1.4f), textSize = 4.5.sp)
             MiniKeyCap(text = ",", modifier = Modifier.weight(0.9f))
-            MiniKeyCap(text = "Space", modifier = Modifier.weight(3.6f), textSize = 5.sp)
+            MiniKeyCap(text = spaceLabel, modifier = Modifier.weight(3.6f), textSize = 5.sp)
             MiniKeyCap(text = ".", modifier = Modifier.weight(0.9f))
             MiniKeyCap(text = "↵", modifier = Modifier.weight(1.2f), textSize = 6.sp)
         }
