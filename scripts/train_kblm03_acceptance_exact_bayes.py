@@ -297,15 +297,16 @@ def extract_exact_bayes_25(
     if known and lit is None:
         return None, None, b_comp
 
-    runner = scored[1] if len(scored) > 1 else None
+    runner = next((item for item in scored[1:] if len(item[1]) >= 2 and item[1].lower() != b_word.lower()), None)
     raw_score = float(b_sc) + b_ch
     if runner is not None:
         r_sc, _r_word, r_edits, r_comp, r_ch = runner
         r_raw = float(r_sc) + r_ch
         raw_margin = min(raw_score - r_raw, margin_cap)
-        # Exact Bayes posterior log-odds: s(w*) - logsumexp_{w != w*} s(w)
+        # Exact Bayes posterior log-odds: s(w*) - logsumexp_{w != w*} s(w) over eligible hypotheses (len >= 2)
+        eligible_others = [item for item in scored[1:] if len(item[1]) >= 2 and item[1].lower() != b_word.lower()]
         max_other = float(r_sc)
-        sum_exp = sum(float(np.exp(float(item[0]) - max_other)) for item in scored[1:65])
+        sum_exp = sum(float(np.exp(float(item[0]) - max_other)) for item in eligible_others[:64])
         lse_other = max_other + float(np.log(sum_exp)) if sum_exp > 0.0 else max_other
         pen_margin = float(np.clip(float(b_sc) - lse_other, -margin_cap, margin_cap))
         ch_margin = float(np.clip(r_ch - b_ch, -margin_cap, margin_cap))

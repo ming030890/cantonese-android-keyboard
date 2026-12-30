@@ -57,7 +57,14 @@ internal class EnglishInputCoordinator(
     var onContextRevised: () -> Unit = {}
     var onAutocorrectEpisode: (AutocorrectEpisode) -> Unit = {}
     var onSwipeEpisode: (SwipeEpisode) -> Unit = {}
-    internal val editTracker = AutocorrectEditTracker { onAutocorrectEpisode(it) }
+    internal val editTracker = AutocorrectEditTracker { episode ->
+        if (episode.signal in REPAIR_UNLEARN_SIGNALS &&
+            !episode.typed.equals(episode.target, ignoreCase = true)
+        ) {
+            memory?.recordSelection(episode.typed, episode.target)
+        }
+        onAutocorrectEpisode(episode)
+    }
     internal val swipeTracker = SwipeEditTracker { onSwipeEpisode(it) }
     private val contextWindow = ContextRevisionWindow(
         editor, { engine }, scope, worker,
@@ -829,6 +836,12 @@ internal fun extractWordBeforeCursor(textBeforeCursor: String?): String {
     }
     return textBeforeCursor.substring(i + 1)
 }
+
+private val REPAIR_UNLEARN_SIGNALS = setOf(
+    "backspace_retype_repair",
+    "backspace_then_select",
+    "cursor_inspect_repair",
+)
 
 internal fun tokenCharacter(c: Char) = c.isAsciiLetter() || c.isDigit() || c in "_@/-"
 internal fun safeWordStart(before: String): Boolean {

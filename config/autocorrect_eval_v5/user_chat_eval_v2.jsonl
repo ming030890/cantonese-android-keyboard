@@ -1,0 +1,213 @@
+{"id": "uc2_001", "left": "did we update the ", "typed": "acrual", "right": "price in", "target": "actual", "category": "oov_typo"}
+{"id": "uc2_002", "left": "No auto correct ", "typed": "agajn", "right": "", "target": "again", "category": "oov_typo"}
+{"id": "uc2_003", "left": "go ", "typed": "aheas", "right": "", "target": "ahead", "category": "oov_typo"}
+{"id": "uc2_004", "left": "", "typed": "alos", "right": "still many", "target": "also", "category": "oov_typo"}
+{"id": "uc2_005", "left": "Look at the pairs that are ", "typed": "ambgious", "right": "make sure", "target": "ambiguous", "category": "oov_typo"}
+{"id": "uc2_006", "left": "dont publish ", "typed": "anyrhinf", "right": "yet", "target": "anything", "category": "oov_typo"}
+{"id": "uc2_007", "left": "what is the current lm ", "typed": "architecthre", "right": "", "target": "architecture", "category": "oov_typo"}
+{"id": "uc2_008", "left": "default should be something ", "typed": "baed", "right": "on browser", "target": "based", "category": "oov_typo"}
+{"id": "uc2_009", "left": "i want autocorrect ", "typed": "bere", "right": "", "target": "here", "category": "oov_typo"}
+{"id": "uc2_010", "left": "it does it here ", "typed": "bjr", "right": "not in", "target": "but", "category": "oov_typo"}
+{"id": "uc2_011", "left": "put paid true in their ", "typed": "browsser", "right": "", "target": "browser", "category": "oov_typo"}
+{"id": "uc2_012", "left": "the new model is included in the ", "typed": "buold", "right": "", "target": "build", "category": "oov_typo"}
+{"id": "uc2_013", "left": "weakness component and root ", "typed": "cahse", "right": "", "target": "cause", "category": "oov_typo"}
+{"id": "uc2_014", "left": "why the quick input ", "typed": "candiate", "right": "ranking seems", "target": "candidate", "category": "oov_typo"}
+{"id": "uc2_015", "left": "just another candidate with ", "typed": "capitial", "right": "case", "target": "capital", "category": "oov_typo"}
+{"id": "uc2_016", "left": "use full width for ", "typed": "chibese", "right": "otherwise", "target": "chinese", "category": "oov_typo"}
+{"id": "uc2_017", "left": "should not rank higher than the ", "typed": "chknese", "right": "tho", "target": "chinese", "category": "oov_typo"}
+{"id": "uc2_018", "left": "if working update live push website ", "typed": "chsnhe", "right": "", "target": "change", "category": "oov_typo"}
+{"id": "uc2_019", "left": "current model does not take ", "typed": "commited", "right": "characters as", "target": "committed", "category": "oov_typo"}
+{"id": "uc2_020", "left": "by identifying the weakness ", "typed": "componenr", "right": "and root", "target": "component", "category": "oov_typo"}
+{"id": "uc2_021", "left": "update live website change so ", "typed": "consistrmr", "right": "", "target": "consistent", "category": "oov_typo"}
+{"id": "uc2_022", "left": "", "typed": "contunhe", "right": "", "target": "continue", "category": "oov_typo"}
+{"id": "uc2_023", "left": "eval ", "typed": "daatset", "right": "path", "target": "dataset", "category": "oov_typo"}
+{"id": "uc2_024", "left": "more examples in my ", "typed": "datatset", "right": "no", "target": "dataset", "category": "oov_typo"}
+{"id": "uc2_025", "left": "Can you see ", "typed": "daya", "right": "coming through", "target": "data", "category": "oov_typo"}
+{"id": "uc2_026", "left": "let me enable local ", "typed": "debugfinf", "right": "and share", "target": "debugging", "category": "oov_typo"}
+{"id": "uc2_027", "left": "this is ", "typed": "diffwrwnt", "right": "from my", "target": "different", "category": "oov_typo"}
+{"id": "uc2_028", "left": "somehow it ", "typed": "doea", "right": "it here", "target": "does", "category": "oov_typo"}
+{"id": "uc2_029", "left": "", "typed": "evverthing", "right": "can be", "target": "everything", "category": "oov_typo"}
+{"id": "uc2_030", "left": "Just an ", "typed": "examole", "right": "", "target": "example", "category": "oov_typo"}
+{"id": "uc2_031", "left": "Then one ", "typed": "exepriment", "right": "at a", "target": "experiment", "category": "oov_typo"}
+{"id": "uc2_032", "left": "this is different from my real ", "typed": "exoerience", "right": "", "target": "experience", "category": "oov_typo"}
+{"id": "uc2_033", "left": "tell me what you need to ", "typed": "fiz", "right": "", "target": "fix", "category": "oov_typo"}
+{"id": "uc2_034", "left": "", "typed": "Fo", "right": "ahead", "target": "go", "category": "oov_typo"}
+{"id": "uc2_035", "left": "Tell me why ", "typed": "frist", "right": "", "target": "first", "category": "oov_typo"}
+{"id": "uc2_036", "left": "first 3 columns still have big ", "typed": "gapd", "right": "", "target": "gaps", "category": "oov_typo"}
+{"id": "uc2_037", "left": "do we ", "typed": "genwrate", "right": "data for", "target": "generate", "category": "oov_typo"}
+{"id": "uc2_038", "left": "smart punctuation still ", "typed": "gice", "right": "me full", "target": "give", "category": "oov_typo"}
+{"id": "uc2_039", "left": "should not rank ", "typed": "hofber", "right": "than the", "target": "higher", "category": "oov_typo"}
+{"id": "uc2_040", "left": "somehow it does it ", "typed": "hwre", "right": "but not", "target": "here", "category": "oov_typo"}
+{"id": "uc2_041", "left": "and ", "typed": "ibtegrate", "right": "your solution", "target": "integrate", "category": "oov_typo"}
+{"id": "uc2_042", "left": "just to be clear not ", "typed": "improce", "right": "translation overall", "target": "improve", "category": "oov_typo"}
+{"id": "uc2_043", "left": "why the quick ", "typed": "inout", "right": "candidate ranking", "target": "input", "category": "oov_typo"}
+{"id": "uc2_044", "left": "while voice typing it should ", "typed": "interruot", "right": "voice typing", "target": "interrupt", "category": "oov_typo"}
+{"id": "uc2_045", "left": "the ", "typed": "issje", "right": "is not", "target": "issue", "category": "oov_typo"}
+{"id": "uc2_046", "left": "Go fix and ", "typed": "iteratw", "right": "with my", "target": "iterate", "category": "oov_typo"}
+{"id": "uc2_047", "left": "will kick start training ", "typed": "itertatively", "right": "", "target": "iteratively", "category": "oov_typo"}
+{"id": "uc2_048", "left": "Wait we dont use the ", "typed": "jsom", "right": "in keyboard", "target": "json", "category": "oov_typo"}
+{"id": "uc2_049", "left": "did you find the ", "typed": "jsse", "right": "why it", "target": "issue", "category": "oov_typo"}
+{"id": "uc2_050", "left": "train ours with it and ", "typed": "jterare", "right": "until they", "target": "iterate", "category": "oov_typo"}
+{"id": "uc2_051", "left": "", "typed": "ket", "right": "me give", "target": "let", "category": "oov_typo"}
+{"id": "uc2_052", "left": "integrate the new model into our ", "typed": "keuboard", "right": "", "target": "keyboard", "category": "oov_typo"}
+{"id": "uc2_053", "left": "hill climb and ", "typed": "kntegrate", "right": "into app", "target": "integrate", "category": "oov_typo"}
+{"id": "uc2_054", "left": "the issue is ", "typed": "kot", "right": "english rank", "target": "not", "category": "oov_typo"}
+{"id": "uc2_055", "left": "which ", "typed": "langauge", "right": "we should", "target": "language", "category": "oov_typo"}
+{"id": "uc2_056", "left": "number of replacement edits and ", "typed": "lengrh", "right": "of words", "target": "length", "category": "oov_typo"}
+{"id": "uc2_057", "left": "is this a ", "typed": "limitatiom", "right": "of lm", "target": "limitation", "category": "oov_typo"}
+{"id": "uc2_058", "left": "we should tell it features ", "typed": "loke", "right": "number of", "target": "like", "category": "oov_typo"}
+{"id": "uc2_059", "left": "let me enable ", "typed": "loxal", "right": "debugging", "target": "local", "category": "oov_typo"}
+{"id": "uc2_060", "left": "only train encoder or whole ", "typed": "mdoel", "right": "", "target": "model", "category": "oov_typo"}
+{"id": "uc2_061", "left": "i ", "typed": "mesnt", "right": "ranking", "target": "meant", "category": "oov_typo"}
+{"id": "uc2_062", "left": "did you support ", "typed": "mwrge", "right": "error", "target": "merge", "category": "oov_typo"}
+{"id": "uc2_063", "left": "tell it features like ", "typed": "numbwr", "right": "of replacement", "target": "number", "category": "oov_typo"}
+{"id": "uc2_064", "left": "if we truly can not ", "typed": "oepn", "right": "the folder", "target": "open", "category": "oov_typo"}
+{"id": "uc2_065", "left": "i didnt ask you to ", "typed": "ohblsih", "right": "", "target": "publish", "category": "oov_typo"}
+{"id": "uc2_066", "left": "the weird thing is it does ", "typed": "ojtput", "right": "it here", "target": "output", "category": "oov_typo"}
+{"id": "uc2_067", "left": "whenever i update the app from ", "typed": "olay", "right": "store", "target": "play", "category": "oov_typo"}
+{"id": "uc2_068", "left": "did we update the actual ", "typed": "orice", "right": "in stripe", "target": "price", "category": "oov_typo"}
+{"id": "uc2_069", "left": "use full width for chinese ", "typed": "otherise", "right": "the ascii", "target": "otherwise", "category": "oov_typo"}
+{"id": "uc2_070", "left": "Shouldnt it learn to ", "typed": "outout", "right": "different score", "target": "output", "category": "oov_typo"}
+{"id": "uc2_071", "left": "", "typed": "peobably", "right": "the qwen", "target": "probably", "category": "oov_typo"}
+{"id": "uc2_072", "left": "It is probably more than the ", "typed": "pieoleibe", "right": "which of", "target": "pipeline", "category": "oov_typo"}
+{"id": "uc2_073", "left": "use the datasets in the blog ", "typed": "poat", "right": "", "target": "post", "category": "oov_typo"}
+{"id": "uc2_074", "left": "dont ", "typed": "pubkish", "right": "anything yet", "target": "publish", "category": "oov_typo"}
+{"id": "uc2_075", "left": "if working update live and ", "typed": "pusb", "right": "website change", "target": "push", "category": "oov_typo"}
+{"id": "uc2_076", "left": "why the ", "typed": "quuck", "right": "input candidate", "target": "quick", "category": "oov_typo"}
+{"id": "uc2_077", "left": "somehow the rerank shuffled the ", "typed": "rankint", "right": "", "target": "ranking", "category": "oov_typo"}
+{"id": "uc2_078", "left": "Yes ", "typed": "refactoe", "right": "first", "target": "refactor", "category": "oov_typo"}
+{"id": "uc2_079", "left": "do we at least ", "typed": "refence", "right": "the terms", "target": "reference", "category": "oov_typo"}
+{"id": "uc2_080", "left": "what is our model logistic ", "typed": "regrssion", "right": "", "target": "regression", "category": "oov_typo"}
+{"id": "uc2_081", "left": "Occam razor ", "typed": "remembwr", "right": "", "target": "remember", "category": "oov_typo"}
+{"id": "uc2_082", "left": "features like number of ", "typed": "replafement", "right": "edits and", "target": "replacement", "category": "oov_typo"}
+{"id": "uc2_083", "left": "look at its model file to get some ", "typed": "sebse", "right": "", "target": "sense", "category": "oov_typo"}
+{"id": "uc2_084", "left": "it ", "typed": "shoild", "right": "not rank", "target": "should", "category": "oov_typo"}
+{"id": "uc2_085", "left": "logistic regression or a ", "typed": "simppe", "right": "ffn that", "target": "simple", "category": "oov_typo"}
+{"id": "uc2_086", "left": "download photo ", "typed": "srill", "right": "does not", "target": "still", "category": "oov_typo"}
+{"id": "uc2_087", "left": "are we ", "typed": "stll", "right": "doing that", "target": "still", "category": "oov_typo"}
+{"id": "uc2_088", "left": "update the actual price in ", "typed": "strioe", "right": "too", "target": "stripe", "category": "oov_typo"}
+{"id": "uc2_089", "left": "The auto correction still ", "typed": "sucjks", "right": "", "target": "sucks", "category": "oov_typo"}
+{"id": "uc2_090", "left": "but the weird ", "typed": "tbinf", "right": "is it", "target": "thing", "category": "oov_typo"}
+{"id": "uc2_091", "left": "where is the ", "typed": "tezt", "right": "coming from", "target": "text", "category": "oov_typo"}
+{"id": "uc2_092", "left": "compare these exps and rank ", "typed": "themm", "right": "", "target": "them", "category": "oov_typo"}
+{"id": "uc2_093", "left": "Reference ", "typed": "Thier", "right": "reference code", "target": "their", "category": "oov_typo"}
+{"id": "uc2_094", "left": "i ", "typed": "thinl", "right": "you break", "target": "think", "category": "oov_typo"}
+{"id": "uc2_095", "left": "I ", "typed": "thouhht", "right": "now we", "target": "thought", "category": "oov_typo"}
+{"id": "uc2_096", "left": "dark while the rest is light ", "typed": "thrme", "right": "", "target": "theme", "category": "oov_typo"}
+{"id": "uc2_097", "left": "but ", "typed": "thw", "right": "weird thing", "target": "the", "category": "oov_typo"}
+{"id": "uc2_098", "left": "and share ", "typed": "tku", "right": "the trace", "target": "you", "category": "oov_typo"}
+{"id": "uc2_099", "left": "Is it a ", "typed": "tradw", "right": "off or", "target": "trade", "category": "oov_typo"}
+{"id": "uc2_100", "left": "not improve ", "typed": "translaiom", "right": "overall", "target": "translation", "category": "oov_typo"}
+{"id": "uc2_101", "left": "english autocorrect barely ", "typed": "troggee", "right": "", "target": "trigger", "category": "oov_typo"}
+{"id": "uc2_102", "left": "if we ", "typed": "truely", "right": "cant open", "target": "truly", "category": "oov_typo"}
+{"id": "uc2_103", "left": "i ", "typed": "tyoed", "right": "that and", "target": "typed", "category": "oov_typo"}
+{"id": "uc2_104", "left": "", "typed": "tyoing", "right": "two characters", "target": "typing", "category": "oov_typo"}
+{"id": "uc2_105", "left": "Let ", "typed": "uesrs", "right": "choose their", "target": "users", "category": "oov_typo"}
+{"id": "uc2_106", "left": "did we ", "typed": "updaye", "right": "the actual", "target": "update", "category": "oov_typo"}
+{"id": "uc2_107", "left": "if working ", "typed": "upsate", "right": "live", "target": "update", "category": "oov_typo"}
+{"id": "uc2_108", "left": "i dont have ", "typed": "usernaem", "right": "and pwd", "target": "username", "category": "oov_typo"}
+{"id": "uc2_109", "left": "english autocorrect ", "typed": "varely", "right": "triggers", "target": "barely", "category": "oov_typo"}
+{"id": "uc2_110", "left": "when i type while ", "typed": "vocie", "right": "typing it", "target": "voice", "category": "oov_typo"}
+{"id": "uc2_111", "left": "i ", "typed": "wanr", "right": "autocorrect here", "target": "want", "category": "oov_typo"}
+{"id": "uc2_112", "left": "update live push ", "typed": "websitr", "right": "change", "target": "website", "category": "oov_typo"}
+{"id": "uc2_113", "left": "tell me ", "typed": "whay", "right": "you need", "target": "what", "category": "oov_typo"}
+{"id": "uc2_114", "left": "still give me full ", "typed": "widrh", "right": "full stop", "target": "width", "category": "oov_typo"}
+{"id": "uc2_115", "left": "dont have chat history here ", "typed": "witber", "right": "", "target": "either", "category": "oov_typo"}
+{"id": "uc2_116", "left": "does not explain ", "typed": "wjy", "right": "it works", "target": "why", "category": "oov_typo"}
+{"id": "uc2_117", "left": "explain why it ", "typed": "wokrs", "right": "in chrome", "target": "works", "category": "oov_typo"}
+{"id": "uc2_118", "left": "did you support merge ", "typed": "wrror", "right": "", "target": "error", "category": "oov_typo"}
+{"id": "uc2_119", "left": "i didnt ask ", "typed": "yku", "right": "to publish", "target": "you", "category": "oov_typo"}
+{"id": "uc2_120", "left": "", "typed": "yoi", "right": "can find", "target": "you", "category": "oov_typo"}
+{"id": "uc2_121", "left": "Maybe ", "typed": "yorr", "right": "Search tool", "target": "your", "category": "oov_typo"}
+{"id": "uc2_122", "left": "Capture a video with a fake ", "typed": "accountand", "right": "photos", "target": "account and", "category": "split"}
+{"id": "uc2_123", "left": "If ", "typed": "ibaccideally", "right": "undo a", "target": "i accidentally", "category": "split"}
+{"id": "uc2_124", "left": "didnt you get ", "typed": "itbwoek", "right": "before with", "target": "it work", "category": "split"}
+{"id": "uc2_125", "left": "What was the diff from last ", "typed": "productionmodel", "right": "and yours", "target": "production model", "category": "split"}
+{"id": "uc2_126", "left": "Try fixing the ", "typed": "trainingbug", "right": "", "target": "training bug", "category": "split"}
+{"id": "uc2_127", "left": "did ", "typed": "youbsupport", "right": "merge error", "target": "you support", "category": "split"}
+{"id": "uc2_128", "left": "look ", "typed": "ar", "right": "its model", "target": "at", "category": "short_or_real_word"}
+{"id": "uc2_129", "left": "to get ", "typed": "sone", "right": "sense", "target": "some", "category": "short_or_real_word"}
+{"id": "uc2_130", "left": "It fails ", "typed": "rk", "right": "autocorrect words", "target": "to", "category": "short_or_real_word"}
+{"id": "uc2_131", "left": "if we remove no compress does ", "typed": "jt", "right": "break mmap", "target": "it", "category": "short_or_real_word"}
+{"id": "uc2_132", "left": "is the keyboard selection ", "typed": "jn", "right": "onboarding and", "target": "in", "category": "short_or_real_word"}
+{"id": "uc2_133", "left": "the new model is included ", "typed": "im", "right": "the build", "target": "in", "category": "short_or_real_word"}
+{"id": "uc2_134", "left": "wait for an event and then set ", "typed": "uo", "right": "a symlink", "target": "up", "category": "short_or_real_word"}
+{"id": "uc2_135", "left": "should not rank higher than ", "typed": "thr", "right": "chinese tho", "target": "the", "category": "short_or_real_word"}
+{"id": "uc2_136", "left": "did you find ", "typed": "rhe", "right": "issue why", "target": "the", "category": "short_or_real_word"}
+{"id": "uc2_137", "left": "rather small gain here ", "typed": "amd", "right": "there", "target": "and", "category": "short_or_real_word"}
+{"id": "uc2_138", "left": "update the actual price in stripe ", "typed": "roo", "right": "", "target": "too", "category": "short_or_real_word"}
+{"id": "uc2_139", "left": "train ", "typed": "oura", "right": "with it", "target": "ours", "category": "short_or_real_word"}
+{"id": "uc2_140", "left": "", "typed": "tey", "right": "them out", "target": "try", "category": "short_or_real_word"}
+{"id": "uc2_141", "left": "Try ", "typed": "adb", "right": "connect", "target": "adb", "category": "clean_tech_oov"}
+{"id": "uc2_142", "left": "", "typed": "algo", "right": "wise how", "target": "algo", "category": "clean_tech_oov"}
+{"id": "uc2_143", "left": "eval with my chat history in ", "typed": "antigravity", "right": "", "target": "antigravity", "category": "clean_tech_oov"}
+{"id": "uc2_144", "left": "any ", "typed": "apis", "right": "worth integrating", "target": "apis", "category": "clean_tech_oov"}
+{"id": "uc2_145", "left": "pay option in stripe shown ", "typed": "async", "right": "", "target": "async", "category": "clean_tech_oov"}
+{"id": "uc2_146", "left": "Passwords and ", "typed": "auth", "right": "tokens", "target": "auth", "category": "clean_tech_oov"}
+{"id": "uc2_147", "left": "merge autocorrect and ", "typed": "autocap", "right": "", "target": "autocap", "category": "clean_tech_oov"}
+{"id": "uc2_148", "left": "It fails to ", "typed": "autocorrect", "right": "words", "target": "autocorrect", "category": "clean_tech_oov"}
+{"id": "uc2_149", "left": "gboard is better at ", "typed": "autocorrecting", "right": "short words", "target": "autocorrecting", "category": "clean_tech_oov"}
+{"id": "uc2_150", "left": "then go use their ", "typed": "autocorrection", "right": "logic", "target": "autocorrection", "category": "clean_tech_oov"}
+{"id": "uc2_151", "left": "you did upload stripe ", "typed": "backend", "right": "right", "target": "backend", "category": "clean_tech_oov"}
+{"id": "uc2_152", "left": "is ", "typed": "bpe", "right": "the right", "target": "bpe", "category": "clean_tech_oov"}
+{"id": "uc2_153", "left": "sync the original ", "typed": "ckpt", "right": "before quantisation", "target": "ckpt", "category": "clean_tech_oov"}
+{"id": "uc2_154", "left": "Just run ", "typed": "cmd", "right": "android", "target": "cmd", "category": "clean_tech_oov"}
+{"id": "uc2_155", "left": "look at my netlify and stripe ", "typed": "config", "right": "", "target": "config", "category": "clean_tech_oov"}
+{"id": "uc2_156", "left": "any other ", "typed": "configs", "right": "are missing", "target": "configs", "category": "clean_tech_oov"}
+{"id": "uc2_157", "left": "look at the ", "typed": "cron", "right": "script", "target": "cron", "category": "clean_tech_oov"}
+{"id": "uc2_158", "left": "Use the 1.7b model we ", "typed": "finetuned", "right": "as baseline", "target": "finetuned", "category": "clean_tech_oov"}
+{"id": "uc2_159", "left": "How does that ", "typed": "fst", "right": "LM work", "target": "fst", "category": "clean_tech_oov"}
+{"id": "uc2_160", "left": "Compare the ", "typed": "gru", "right": "and transformer", "target": "gru", "category": "clean_tech_oov"}
+{"id": "uc2_161", "left": "did you remove the ", "typed": "hardcoded", "right": "threshold", "target": "hardcoded", "category": "clean_tech_oov"}
+{"id": "uc2_162", "left": "simple English sentences in ", "typed": "huggingface", "right": "", "target": "huggingface", "category": "clean_tech_oov"}
+{"id": "uc2_163", "left": "the rust engine dont call ", "typed": "ime", "right": "cursor API", "target": "ime", "category": "clean_tech_oov"}
+{"id": "uc2_164", "left": "are you suggesting our ", "typed": "impl", "right": "is very", "target": "impl", "category": "clean_tech_oov"}
+{"id": "uc2_165", "left": "select the metadata ", "typed": "json", "right": "file", "target": "json", "category": "clean_tech_oov"}
+{"id": "uc2_166", "left": "Should the ", "typed": "lm", "right": "itself learn", "target": "lm", "category": "clean_tech_oov"}
+{"id": "uc2_167", "left": "Is the eval matching with ", "typed": "mlkit", "right": "", "target": "mlkit", "category": "clean_tech_oov"}
+{"id": "uc2_168", "left": "Look at my ", "typed": "netlify", "right": "and stripe", "target": "netlify", "category": "clean_tech_oov"}
+{"id": "uc2_169", "left": "sometime is worse than ", "typed": "ngram", "right": "frequency", "target": "ngram", "category": "clean_tech_oov"}
+{"id": "uc2_170", "left": "current settings is more for ", "typed": "onboarding", "right": "", "target": "onboarding", "category": "clean_tech_oov"}
+{"id": "uc2_171", "left": "Dont ", "typed": "overfit", "right": "and cheat", "target": "overfit", "category": "clean_tech_oov"}
+{"id": "uc2_172", "left": "No ", "typed": "overfitting", "right": "", "target": "overfitting", "category": "clean_tech_oov"}
+{"id": "uc2_173", "left": "we can train up to 30M ", "typed": "params", "right": "", "target": "params", "category": "clean_tech_oov"}
+{"id": "uc2_174", "left": "do not log ", "typed": "pii", "right": "", "target": "pii", "category": "clean_tech_oov"}
+{"id": "uc2_175", "left": "what is ", "typed": "prefill", "right": "in this", "target": "prefill", "category": "clean_tech_oov"}
+{"id": "uc2_176", "left": "do we ", "typed": "preprocess", "right": "like split", "target": "preprocess", "category": "clean_tech_oov"}
+{"id": "uc2_177", "left": "I wonder how to ", "typed": "pretrain", "right": "it", "target": "pretrain", "category": "clean_tech_oov"}
+{"id": "uc2_178", "left": "check the correctness of the ", "typed": "qat", "right": "training", "target": "qat", "category": "clean_tech_oov"}
+{"id": "uc2_179", "left": "probably the ", "typed": "qwen", "right": "repo", "target": "qwen", "category": "clean_tech_oov"}
+{"id": "uc2_180", "left": "probably the qwen ", "typed": "repo", "right": "is broken", "target": "repo", "category": "clean_tech_oov"}
+{"id": "uc2_181", "left": "somehow the ", "typed": "rerank", "right": "shuffled the", "target": "rerank", "category": "clean_tech_oov"}
+{"id": "uc2_182", "left": "Does our release script ", "typed": "reshard", "right": "them", "target": "reshard", "category": "clean_tech_oov"}
+{"id": "uc2_183", "left": "And refer to ", "typed": "sota", "right": "", "target": "sota", "category": "clean_tech_oov"}
+{"id": "uc2_184", "left": "is the ", "typed": "symlink", "right": "set up", "target": "symlink", "category": "clean_tech_oov"}
+{"id": "uc2_185", "left": "is bpe the right ", "typed": "tokenizer", "right": "for keyboard", "target": "tokenizer", "category": "clean_tech_oov"}
+{"id": "uc2_186", "left": "all the words in their ", "typed": "trie", "right": "and add", "target": "trie", "category": "clean_tech_oov"}
+{"id": "uc2_187", "left": "We have the edge ", "typed": "tts", "right": "to generate", "target": "tts", "category": "clean_tech_oov"}
+{"id": "uc2_188", "left": "find all the constants like ", "typed": "vad", "right": "rollback", "target": "vad", "category": "clean_tech_oov"}
+{"id": "uc2_189", "left": "How about decoder ", "typed": "iiuc", "right": "if we", "target": "iiuc", "category": "clean_slang"}
+{"id": "uc2_190", "left": "", "typed": "lol", "right": "so you", "target": "lol", "category": "clean_slang"}
+{"id": "uc2_191", "left": "every 10 minutes 5 ", "typed": "mins", "right": "too much", "target": "mins", "category": "clean_slang"}
+{"id": "uc2_192", "left": "", "typed": "nvm", "right": "I have", "target": "nvm", "category": "clean_slang"}
+{"id": "uc2_193", "left": "logic like next word cancel ", "typed": "prev", "right": "word", "target": "prev", "category": "clean_slang"}
+{"id": "uc2_194", "left": "the new way spread out the ", "typed": "prob", "right": "", "target": "prob", "category": "clean_slang"}
+{"id": "uc2_195", "left": "Can you reference and ", "typed": "sxs", "right": "compare", "target": "sxs", "category": "clean_slang"}
+{"id": "uc2_196", "left": "", "typed": "wdym", "right": "just", "target": "wdym", "category": "clean_slang"}
+{"id": "uc2_197", "left": "should the previous auto correct be ", "typed": "cancelled", "right": "", "target": "cancelled", "category": "clean_normal"}
+{"id": "uc2_198", "left": "Why so many black ", "typed": "colour", "right": "in your", "target": "colour", "category": "clean_normal"}
+{"id": "uc2_199", "left": "20% cer is still far from ", "typed": "launchable", "right": "", "target": "launchable", "category": "clean_normal"}
+{"id": "uc2_200", "left": "tweak the streaming config to ", "typed": "maximise", "right": "cer", "target": "maximise", "category": "clean_normal"}
+{"id": "uc2_201", "left": "enable optimization like ", "typed": "minify", "right": "already", "target": "minify", "category": "clean_normal"}
+{"id": "uc2_202", "left": "", "typed": "Minimise", "right": "streaming latency", "target": "Minimise", "category": "clean_normal"}
+{"id": "uc2_203", "left": "transformer rnn model ", "typed": "natively", "right": "support", "target": "natively", "category": "clean_normal"}
+{"id": "uc2_204", "left": "Use the ", "typed": "normalised", "right": "sentences", "target": "normalised", "category": "clean_normal"}
+{"id": "uc2_205", "left": "Also do the beam search ", "typed": "optimisation", "right": "", "target": "optimisation", "category": "clean_normal"}
+{"id": "uc2_206", "left": "So another room to ", "typed": "optimise", "right": "", "target": "optimise", "category": "clean_normal"}
+{"id": "uc2_207", "left": "and the code is not arm ", "typed": "optimised", "right": "", "target": "optimised", "category": "clean_normal"}
+{"id": "uc2_208", "left": "make sure the architecture is ", "typed": "pluggable", "right": "", "target": "pluggable", "category": "clean_normal"}
+{"id": "uc2_209", "left": "We just did full int8 ", "typed": "quantisation", "right": "", "target": "quantisation", "category": "clean_normal"}
+{"id": "uc2_210", "left": "verify the ", "typed": "quantised", "right": "model with", "target": "quantised", "category": "clean_normal"}
+{"id": "uc2_211", "left": "Okay ", "typed": "summarise", "right": "all the", "target": "summarise", "category": "clean_normal"}
+{"id": "uc2_212", "left": "GPU and memory ", "typed": "utilisation", "right": "is low", "target": "utilisation", "category": "clean_normal"}
+{"id": "uc2_213", "left": "YouTube ", "typed": "walkthrough", "right": "Upload", "target": "walkthrough", "category": "clean_normal"}
