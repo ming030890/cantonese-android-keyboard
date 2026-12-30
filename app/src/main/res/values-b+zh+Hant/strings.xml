@@ -124,6 +124,7 @@
     <string name="settings_layout_quick">速成</string>
     <string name="settings_layout_cangjie">倉頡</string>
     <string name="settings_layout_stroke">筆畫</string>
+    <string name="settings_layout_jyutping">粵拼</string>
     <string name="settings_keyboards_header">鍵盤</string>
     <string name="settings_layout_specific_header">%1$s設定</string>
     <string name="settings_feature_voice_typing">可使用語音輸入</string>
@@ -140,6 +141,7 @@
     <string name="subtype_quick">粵語 — 速成（連英文）</string>
     <string name="subtype_cangjie">粵語 — 倉頡（連英文）</string>
     <string name="subtype_stroke">粵語 — 筆畫</string>
+    <string name="subtype_jyutping">粵語 — 粵拼（連英文）</string>
     <string name="subtype_handwriting">粵語 — 手寫</string>
     <string name="settings_system_layouts">Android 鍵盤設定</string>
     <string name="settings_system_layouts_description">選擇喺 Android 鍵盤切換清單顯示嘅鍵盤。</string>

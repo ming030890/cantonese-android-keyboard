@@ -46,12 +46,14 @@ object KeyboardSettings {
     const val LAYOUT_QUICK = "quick"
     const val LAYOUT_CANGJIE = "cangjie"
     const val LAYOUT_STROKE = "stroke"
+    const val LAYOUT_JYUTPING = "jyutping"
 
     const val QUICK_VERSION_3 = 3
     const val QUICK_VERSION_5 = 5
     const val DEFAULT_QUICK_VERSION = QUICK_VERSION_3
     const val CANGJIE_TABLE_ID = 15
     const val STROKE_TABLE_ID = 20
+    const val JYUTPING_TABLE_ID = 30
 
     val DEFAULT_LAYOUTS = setOf(LAYOUT_HANDWRITING)
 

@@ -179,6 +179,7 @@ fun SettingsAllLayoutsLightScreenshot() {
             KeyboardSettings.LAYOUT_QUICK,
             KeyboardSettings.LAYOUT_CANGJIE,
             KeyboardSettings.LAYOUT_STROKE,
+            KeyboardSettings.LAYOUT_JYUTPING,
             KeyboardSettings.LAYOUT_HANDWRITING,
         ),
         darkTheme = false,

@@ -212,12 +212,21 @@ private fun KeyboardLayoutsGridContent(
         )
     }
 
-    // Row 3: Handwriting
+    // Row 3: Jyutping | Handwriting
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
     ) {
+        val isJyutpingSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_JYUTPING)
+        KeyboardLayoutItem(
+            title = stringResource(R.string.settings_layout_jyutping),
+            isSelected = isJyutpingSelected,
+            onToggle = { onToggleLayout(KeyboardSettings.LAYOUT_JYUTPING) },
+            preview = { MiniJyutpingPreview() },
+            modifier = Modifier.weight(1f)
+        )
+
         val isHandwritingSelected = enabledLayouts.contains(KeyboardSettings.LAYOUT_HANDWRITING)
         KeyboardLayoutItem(
             title = stringResource(R.string.settings_layout_handwriting),
@@ -226,7 +235,6 @@ private fun KeyboardLayoutsGridContent(
             preview = { MiniHandwritingPreview() },
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.weight(1f))
     }
 }
 
@@ -548,6 +556,74 @@ fun MiniStrokePreview() {
             MiniKeyCap(text = "?123", modifier = Modifier.weight(1.4f), textSize = 4.5.sp)
             MiniKeyCap(text = "，", modifier = Modifier.weight(0.9f))
             MiniKeyCap(text = "筆畫", modifier = Modifier.weight(3.6f), textSize = 5.sp)
+            MiniKeyCap(text = "。", modifier = Modifier.weight(0.9f))
+            MiniKeyCap(text = "↵", modifier = Modifier.weight(1.2f), textSize = 6.sp)
+        }
+    }
+}
+
+/**
+ * Jyutping (粵拼) layout preview: clean QWERTY with Cantonese punctuation and "粵拼" spacebar.
+ */
+@Composable
+fun MiniJyutpingPreview() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MiniGridIcon()
+            MiniMicIcon()
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").forEach { key ->
+                MiniKeyCap(text = key, modifier = Modifier.weight(1f))
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").forEach { key ->
+                MiniKeyCap(text = key, modifier = Modifier.weight(1f))
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MiniKeyCap(text = "⇧", modifier = Modifier.weight(1.2f), textSize = 6.sp)
+            listOf("z", "x", "c", "v", "b", "n", "m").forEach { key ->
+                MiniKeyCap(text = key, modifier = Modifier.weight(1f))
+            }
+            MiniKeyCap(text = "⌫", modifier = Modifier.weight(1.2f), textSize = 6.sp)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MiniKeyCap(text = "?123", modifier = Modifier.weight(1.4f), textSize = 4.5.sp)
+            MiniKeyCap(text = "，", modifier = Modifier.weight(0.9f))
+            MiniKeyCap(text = "粵拼", modifier = Modifier.weight(3.6f), textSize = 5.sp)
             MiniKeyCap(text = "。", modifier = Modifier.weight(0.9f))
             MiniKeyCap(text = "↵", modifier = Modifier.weight(1.2f), textSize = 6.sp)
         }

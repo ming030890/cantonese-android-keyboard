@@ -14,6 +14,7 @@ internal object KeyboardSubtypes {
     const val HANDWRITING = 1003
     const val CANGJIE = 1004
     const val STROKE = 1005
+    const val JYUTPING = 1006
 
     private fun layouts(): Map<Int, String> = buildMap {
         InputMethodRegistry.allTableMethods().forEach { put(it.subtypeId, it.id) }

@@ -41,4 +41,12 @@
         android:languageTag="yue-Hant-HK"
         android:imeSubtypeExtraValue="KeyboardLayoutType=stroke"
         android:subtypeId="1005" />
+    <subtype
+        android:label="@string/subtype_jyutping"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeLocale="yue_HK"
+        android:languageTag="yue-Hant-HK"
+        android:imeSubtypeExtraValue="KeyboardLayoutType=jyutping,AsciiCapable"
+        android:isAsciiCapable="true"
+        android:subtypeId="1006" />
 </input-method>

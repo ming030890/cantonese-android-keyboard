@@ -22,6 +22,7 @@ data class CodeTableMetaSpec(
     val caseFoldAscii: Boolean = true,
     val allowedChars: String = "abcdefghijklmnopqrstuvwxyz",
     val maxPrefixCandidates: Int = 256,
+    val segmentLattice: Boolean = false,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("maxCodeLen", maxCodeLen)
@@ -31,6 +32,7 @@ data class CodeTableMetaSpec(
         put("caseFoldAscii", caseFoldAscii)
         put("allowedChars", allowedChars)
         put("maxPrefixCandidates", maxPrefixCandidates)
+        put("segmentLattice", segmentLattice)
     }.toString()
 }
 
@@ -254,6 +256,43 @@ val StrokeMethodSpec = TableInputMethodSpec(
     spaceBehavior = SpaceKeyBehavior.CommitFirstCandidateOrSpace,
 )
 
+val JyutpingMethodSpec = TableInputMethodSpec(
+    id = KeyboardSettings.LAYOUT_JYUTPING,
+    subtypeId = KeyboardSubtypes.JYUTPING,
+    shortLabel = "粵",
+    layout = KeyboardLayoutSpec.Qwerty(
+        idPrefix = "jyutping",
+        keySubLabels = emptyMap(),
+        radicalPrimary = false,
+        bottomBar = TableBottomBarSpec(spaceLabel = "粵拼", centerCjkPunctuation = true),
+    ),
+    variants = listOf(
+        CodeTableVariant(
+            tableId = KeyboardSettings.JYUTPING_TABLE_ID,
+            label = "Jyutping",
+            assetPath = "jyutping/jyutping.ctbl",
+            isBuiltInQuick = false,
+            meta = CodeTableMetaSpec(
+                maxCodeLen = 6,
+                completeCodeLen = null,
+                prefixMatch = true,
+                wildcardChar = null,
+                caseFoldAscii = true,
+                allowedChars = "abcdefghijklmnopqrstuvwxyz",
+                maxPrefixCandidates = 64,
+                segmentLattice = true,
+            ),
+        ),
+    ),
+    defaultTableId = KeyboardSettings.JYUTPING_TABLE_ID,
+    allowedKeys = ('a'..'z').toSet(),
+    caseFoldAscii = true,
+    maxSingleCharCodeLength = 6,
+    supportsBilingualEnglish = true,
+    supportsSwipe = true,
+    spaceBehavior = SpaceKeyBehavior.CommitFirstCandidateOrSpace,
+)
+
 /**
  * Central registry for table-driven input methods.
  * Adding a new table method (e.g. Cangjie, Stroke, Jyutping) registers its [TableInputMethodSpec]
@@ -264,6 +303,7 @@ object InputMethodRegistry {
         QuickMethodSpec.id to QuickMethodSpec,
         CangjieMethodSpec.id to CangjieMethodSpec,
         StrokeMethodSpec.id to StrokeMethodSpec,
+        JyutpingMethodSpec.id to JyutpingMethodSpec,
     )
 
     fun allTableMethods(): List<TableInputMethodSpec> = methods.values.toList()

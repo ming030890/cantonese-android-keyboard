@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 新增粵拼（Jyutping）輸入法，支援連續多音節輸入（如 neihou → 你好、hoenggong → 香港）、本機神經語言模型智能預測、中英混打及滑行輸入。\n• 新增倉頡（五代）及筆畫（九宮格五筆畫＋通配鍵）輸入法，全面採用零複製 mmap 碼表引擎。\n• 設定頁升級為 3×2 鍵盤選擇器，一目了然切換英文、速成、倉頡、筆畫、粵拼及手寫。"
+  },
+  {
+    "language": "en-US",
+    "text": "• Added Jyutping (粵拼) Cantonese romanization with continuous multi-syllable decoding (e.g. neihou → 你好, hoenggong → 香港), neural LM ranking, bilingual English typing, and swipe.\n• Added Cangjie 5 and Stroke (9-key five-stroke pad with wildcard) powered by a zero-copy mmap code-table engine.\n• Updated Settings with a balanced 3×2 layout selector for English, Quick, Cangjie, Stroke, Jyutping, and Handwriting."
+  }
+]

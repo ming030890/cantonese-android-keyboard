@@ -1,0 +1,12 @@
+Type and speak Cantonese the way Hong Kongers actually talk — completely private. Everything runs on your phone, so what you type never leaves your device.
+
+• Offline Cantonese + English Voice: Speak naturally in mixed Cantonese and English, even without internet. Downloads over unlimited Wi-Fi only if you turn it on.
+• Mixed Quick (速成 3 & 5): Type Chinese and English without switching keyboards, with smart phrase predictions and English swipe typing.
+• Cangjie 5 (倉頡): Radical-first keys with instant prefix completion, smart Cantonese LM ranking, bilingual English typing, and swipe.
+• Jyutping (粵拼): Continuous multi-syllable Cantonese romanization (e.g. neihou → 你好, hoenggong → 香港) with neural phrase prediction, bilingual English, and swipe.
+• Stroke (筆畫): Clean 9-key five-stroke pad (一 丨 丿 丶 乙) with wildcard (＊) and broad stroke-order support.
+• Fast Handwriting: Write Cantonese and Traditional Chinese characters naturally with instant recognition and next-word suggestions.
+• Smart English & Swipe: Glide to type, with smart autocorrect, auto-capitalization, and next-word predictions.
+• Everyday Helpers: Auto number pad for PINs and phone fields, quick email & clipboard paste suggestions, and emoji search.
+
+Built for privacy: no account needed, no ads, and we never log or send what you type.

@@ -109,6 +109,72 @@ def pack_stroke(src: pathlib.Path, dst: pathlib.Path) -> None:
     print(f"Packed Stroke -> {dst} ({codes} codes, {chars} mappings, {dst.stat().st_size:,} bytes)")
 
 
+def load_char_rank(project_dir: pathlib.Path) -> dict[str, int]:
+    rank: dict[str, int] = {}
+    for rel in ("app/src/main/res/raw/common_characters.txt", "app/src/main/assets/handwriting/labels.txt"):
+        p = project_dir / rel
+        if not p.exists():
+            continue
+        for line in p.read_text(encoding="utf-8").splitlines():
+            ch = line.strip()
+            if len(ch) == 1 and ch not in rank:
+                rank[ch] = len(rank)
+    return rank
+
+
+def pack_jyutping(src: pathlib.Path, dst: pathlib.Path, char_rank: dict[str, int]) -> None:
+    """Pack Rime Cantonese Jyutping character table into toneless CTBL v2.
+    Orders each syllable's candidates by HK character frequency rank (common_characters + labels),
+    then BMP CJK before Ext-A, then Rime weight.
+    """
+    weighted: dict[str, dict[str, float]] = defaultdict(dict)
+    in_body = False
+    for raw in src.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not in_body:
+            if line == "...":
+                in_body = True
+            continue
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        text = parts[0].strip()
+        if not is_bmp_cjk(text):
+            continue
+        raw_code = parts[1].strip().lower()
+        # Strip trailing tone digit (1-6) for toneless QWERTY Jyutping input.
+        code = raw_code.rstrip("123456")
+        if not code or len(code) > 6 or not all("a" <= c <= "z" for c in code):
+            continue
+        weight = 0.0
+        if len(parts) >= 3:
+            w = parts[2].strip()
+            if w.endswith("%"):
+                try:
+                    weight = float(w[:-1])
+                except ValueError:
+                    weight = 0.0
+        prev = weighted[code].get(text, -1.0)
+        if weight > prev:
+            weighted[code][text] = weight
+
+    entries: dict[str, list[str]] = {}
+    for code, char_weights in weighted.items():
+        ordered = sorted(
+            char_weights.items(),
+            key=lambda kv: (
+                char_rank.get(kv[0], 1_000_000),
+                0 if 0x4E00 <= ord(kv[0]) <= 0x9FFF else 1,
+                -kv[1],
+            ),
+        )
+        entries[code] = [ch for ch, _ in ordered]
+    codes, chars = write_ctbl(entries, dst)
+    print(f"Packed Jyutping -> {dst} ({codes} syllables, {chars} mappings, {dst.stat().st_size:,} bytes)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -122,6 +188,11 @@ def main() -> None:
         default=pathlib.Path("../.cache/stroke.dict.yaml"),
     )
     parser.add_argument(
+        "--jyutping-src",
+        type=pathlib.Path,
+        default=pathlib.Path("../.cache/jyut6ping3.chars.dict.yaml"),
+    )
+    parser.add_argument(
         "--assets-dir",
         type=pathlib.Path,
         default=pathlib.Path("app/src/main/assets"),
@@ -129,6 +200,9 @@ def main() -> None:
     args = parser.parse_args()
     pack_cangjie5(args.cangjie5_src, args.assets_dir / "cangjie" / "cangjie5.ctbl")
     pack_stroke(args.stroke_src, args.assets_dir / "stroke" / "stroke.ctbl")
+    if args.jyutping_src.exists():
+        char_rank = load_char_rank(pathlib.Path("."))
+        pack_jyutping(args.jyutping_src, args.assets_dir / "jyutping" / "jyutping.ctbl", char_rank)
 
 
 if __name__ == "__main__":

@@ -106,6 +106,43 @@ fun KeyboardScreenStrokeDarkScreenshot() {
     )
 }
 
+@PreviewTest
+@Preview(
+    name = "Jyutping idle",
+    showBackground = true,
+    backgroundColor = 0xFF0D1117,
+    widthDp = 412,
+    heightDp = KeyboardUiDefaults.KeyboardSurfaceHeightDp,
+)
+@Composable
+fun KeyboardScreenJyutpingIdleScreenshot() {
+    TableMethodScreenshot(
+        methodId = KeyboardSettings.LAYOUT_JYUTPING,
+        candidates = emptyList(),
+    )
+}
+
+@PreviewTest
+@Preview(
+    name = "Jyutping candidates",
+    showBackground = true,
+    backgroundColor = 0xFF0D1117,
+    widthDp = 412,
+    heightDp = KeyboardUiDefaults.KeyboardSurfaceHeightDp,
+)
+@Composable
+fun KeyboardScreenJyutpingCandidatesScreenshot() {
+    TableMethodScreenshot(
+        methodId = KeyboardSettings.LAYOUT_JYUTPING,
+        candidates = listOf(
+            HandwritingCandidate("你好", 0),
+            HandwritingCandidate("香港", 1),
+            HandwritingCandidate("廣東話", 2),
+            HandwritingCandidate("食飯", 3),
+        ),
+    )
+}
+
 @Composable
 private fun TableMethodScreenshot(
     methodId: String,
