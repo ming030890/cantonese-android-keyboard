@@ -6,7 +6,7 @@
     "neural": 1.25,
     "neural_empty": 0.8
   },
-  "neural_model_sha256": "4764a0581b1462c6cd50d133d0cb21bc6f0543966238797c97bab598f8fc0d0b",
+  "neural_model_sha256": "fcfb0fa4675e1657b38ce02d1ad15c7a58c707d8fd733e08f25b80f412e422c9",
   "calibrated": true,
   "internal_trial": true,
   "selection": "Fitted on 1,000 unique OLHWDB TRAIN trajectories + v7 TRAIN text (6 context conditions); writer/document-disjoint audit verified; no test_datas.npy used",

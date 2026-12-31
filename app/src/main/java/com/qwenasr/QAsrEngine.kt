@@ -194,6 +194,16 @@ open class QAsrEngine {
         }
     }
 
+    open fun setLanguageModelBytes(bytes: ByteArray): Boolean {
+        synchronized(this) {
+            val handle = nativeHandle
+            if (handle == 0L || bytes.isEmpty()) {
+                return false
+            }
+            return nativeSetLanguageModelBytes(handle, bytes)
+        }
+    }
+
     /**
      * Free native memory allocations and release native engine resources.
      */
@@ -216,6 +226,7 @@ open class QAsrEngine {
     private external fun nativePushPcm16(sessionHandle: Long, buffer: ByteBuffer, byteCount: Int): Int
     private external fun nativeStopVadSession(sessionHandle: Long, finalize: Boolean)
     private external fun nativeSetLanguage(handle: Long, language: String): Boolean
+    private external fun nativeSetLanguageModelBytes(handle: Long, bytes: ByteArray): Boolean
     private external fun nativeSetPrompt(handle: Long, prompt: String)
     private external fun nativeSetSegmentSec(handle: Long, sec: Float)
     private external fun nativePreloadEncoder(handle: Long)

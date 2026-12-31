@@ -381,6 +381,12 @@ internal class VoiceInputCoordinator(
                         activeEngine.setLanguage("Cantonese")
                         activeEngine.setPrompt("")
                         activeEngine.setSegmentSec(0.0f)
+                        runCatching {
+                            context.assets.open("language_model/model.cng").use { it.readBytes() }
+                        }.onSuccess { lmBytes ->
+                            val attached = activeEngine.setLanguageModelBytes(lmBytes)
+                            Log.i(TAG, "Attached shared KBLM (${lmBytes.size} bytes) to TinyASR: $attached")
+                        }
                     }
                     loaded
                 }
