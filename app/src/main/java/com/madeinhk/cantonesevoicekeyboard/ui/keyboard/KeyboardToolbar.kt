@@ -88,9 +88,7 @@ internal fun UnifiedKeyboardToolbar(
         horizontalArrangement = Arrangement.spacedBy(KeyboardUiDefaults.ToolbarIconSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!candidatesVisible) {
-            ToolbarSettingsVisual(key = keys.settings, keyRegistry = keyRegistry)
-        }
+        ToolbarSettingsVisual(key = keys.settings, keyRegistry = keyRegistry)
         Box(
             modifier = Modifier
                 .weight(1f)

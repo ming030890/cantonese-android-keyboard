@@ -102,7 +102,7 @@ internal fun HandwritingCandidateStrip(
     val candidateStyle = LocalTextStyle.current
     val widths = candidates.map { candidate ->
         with(density) { textMeasurer.measure(candidate.text, candidateStyle.copy(fontSize = candidateFontSize(candidate.text))).size.width.toDp() + 16.dp }
-            .coerceAtLeast(62.dp)
+            .coerceAtLeast(56.dp)
     }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableWidth = maxWidth
