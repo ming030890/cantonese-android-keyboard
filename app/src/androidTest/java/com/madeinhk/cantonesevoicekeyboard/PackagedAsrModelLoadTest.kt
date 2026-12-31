@@ -18,10 +18,8 @@ class PackagedAsrModelLoadTest {
         assertNotNull("Play Asset Delivery model packs are unavailable", modelDir)
 
         val names = modelDir!!.list()?.toSet().orEmpty()
-        for (i in 1..5) {
-            val shardName = "model-%05d-of-00005.safetensors".format(i)
-            assertTrue("model shard $shardName is missing", shardName in names)
-        }
+        assertTrue("model.tzf is missing", "model.tzf" in names)
+        assertTrue("silero_vad.onnx is missing", "silero_vad.onnx" in names)
 
 
         val engine = QAsrEngine()

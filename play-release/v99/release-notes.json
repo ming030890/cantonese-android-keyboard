@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 修正廣東話即時語音串流標點及分段拼接問題（消除中文標點後多餘句號及句子間多餘空格），即時出字更準確自然。\n• 優化語音模型中文字元標點規則及 Android ARM64 串流效能。"
+  },
+  {
+    "language": "en-US",
+    "text": "• Fixed Cantonese streaming punctuation and multi-sentence joining issues (eliminating duplicate trailing periods after Chinese punctuation and unwanted spaces between committed Chinese sentences).\n• Updated TinyASR Cantonese writing-rule metadata and verified end-to-end ARM64 live streaming."
+  }
+]
