@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 全新升級共用神經語言模型（支援英文子詞及 ARM64 加速）：打字聯想與自動更正速度提升逾 2 倍。\n• 語音輸入整合本機語言模型重排：毋須增加應用程式容量，廣東話及中英夾雜語音識別準確度再提升。"
+  },
+  {
+    "language": "en-US",
+    "text": "• Upgraded shared neural language model with subword support and ARM64 dot-product acceleration — over 2× faster keyboard prediction and autocorrect.\n• Integrated shared on-device LM rescoring into voice input for higher Cantonese and Cantonese-English accuracy with zero extra download size."
+  }
+]
