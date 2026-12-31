@@ -5,7 +5,7 @@ from pathlib import Path
 import zipfile
 
 REQUIRED_NOTICES = (
-    "licenses/Qwen3-ASR-Cantonese-HK.txt",
+    "licenses/TinyASR.txt",
     "licenses/QwenASR.txt",
     "licenses/Silero-VAD.txt",
     "licenses/KleidiAI.txt",
@@ -20,9 +20,8 @@ REQUIRED_NOTICES = (
 )
 
 REQUIRED_ASR_TOKENS = (
-    "Qwen3-ASR-1.7B-Cantonese-HK",
-    "joe2643/Qwen3-ASR-1.7B-Cantonese-HK",
-    "Qwen/Qwen3-ASR-1.7B",
+    "TelegramMessenger/TinyASR",
+    "dkaraush/tinyasr",
 )
 
 
@@ -33,7 +32,7 @@ def verify(project: Path, package: Path | None = None) -> None:
         if not source.is_file() or not source.read_bytes().strip():
             raise ValueError(f"Missing distribution notice: {notice}")
 
-    asr_notice = (assets / "licenses/Qwen3-ASR-Cantonese-HK.txt").read_text(encoding="utf-8")
+    asr_notice = (assets / "licenses/TinyASR.txt").read_text(encoding="utf-8")
     for token in REQUIRED_ASR_TOKENS:
         if token not in asr_notice:
             raise ValueError(f"ASR open-source notice is missing required model reference: {token}")

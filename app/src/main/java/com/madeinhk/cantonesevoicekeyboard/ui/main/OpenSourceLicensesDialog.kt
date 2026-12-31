@@ -38,11 +38,11 @@ internal data class OpenSourceNoticeSection(
 
 internal val OPEN_SOURCE_NOTICE_SECTIONS = listOf(
     OpenSourceNoticeSection(
-        title = "Qwen3-ASR-1.7B-Cantonese-HK (Open-Source ASR Model — joe2643 / Alibaba Cloud Qwen Team)",
-        assetPath = "licenses/Qwen3-ASR-Cantonese-HK.txt",
+        title = "TinyASR-Cantonese-HK & tinyasr (Open-Source ASR Model & Engine — TelegramMessenger / dkaraush)",
+        assetPath = "licenses/TinyASR.txt",
     ),
     OpenSourceNoticeSection(
-        title = "QwenASR (On-Device ASR Inference Engine)",
+        title = "QwenASR (On-Device Native Engine Runtime)",
         assetPath = "licenses/QwenASR.txt",
     ),
     OpenSourceNoticeSection(

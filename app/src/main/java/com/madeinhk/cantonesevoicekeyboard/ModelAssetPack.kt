@@ -53,9 +53,8 @@ object ModelAssetPack {
     const val PACK_B = "model_pack_b"
     const val PACK_C = "model_pack_c"
     const val MODEL_DIR_NAME = "qwen-asr-m4-lmhead-int8"
-    private val PACKS = listOf(PACK_A, PACK_B, PACK_C)
-    private val REQUIRED_MODEL_FILES = (1..3).map { "model-%05d-of-00003.safetensors".format(it) } +
-        listOf("vocab.json", "merges.txt")
+    private val PACKS = listOf(PACK_A)
+    private val REQUIRED_MODEL_FILES = listOf("model.tzf", "silero_vad.onnx")
     private const val TAG = "ModelAssetPack"
 
 

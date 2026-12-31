@@ -34,7 +34,7 @@ android {
         applicationId = "com.madeinhk.cantonesevoicekeyboard"
         minSdk = 32
         targetSdk = 36
-        versionCode = 97
+        versionCode = 98
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -42,11 +42,9 @@ android {
         }
     }
 
-    // The Qwen ASR model is delivered as THREE on-demand Play Asset Delivery
-    // packs so each stays under Play's 512 MiB per-pack ceiling. Shard 1 +
-    // tokenizer files live in :model_pack_a; shards 2..3 live in :model_pack_b..c.
-    // See scripts/reshard_model.py for the build-time split.
-    assetPacks += listOf(":model_pack_a", ":model_pack_b", ":model_pack_c")
+    // The TinyASR INT4 Cantonese-HK model (~44 MB total: model.tzf + silero_vad.onnx)
+    // is delivered as a single on-demand Play Asset Delivery pack.
+    assetPacks += listOf(":model_pack_a")
 
 
     signingConfigs {

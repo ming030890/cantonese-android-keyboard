@@ -17,8 +17,8 @@
 
 ### 2. Microphone & Offline Voice Typing (`android.permission.RECORD_AUDIO`)
 - Voice typing is optional. Microphone access is used **only** while you actively tap the microphone button to speak.
-- Speech audio is processed in memory on your device by an offline speech recognition model (`Qwen3-ASR-1.7B-Cantonese-HK`, based on `Qwen/Qwen3-ASR-1.7B`) and is **never saved to storage or uploaded anywhere**.
-- When you enable voice typing and grant microphone permission, the Google Play Store app downloads the speech model (~1.5 GB) via **Google Play Asset Delivery** over unmetered Wi-Fi.
+- Speech audio is processed in memory on your device by an offline speech recognition model (`TinyASR-Cantonese-HK`, based on `TelegramMessenger/TinyASR`) and is **never saved to storage or uploaded anywhere**.
+- When you enable voice typing and grant microphone permission, the Google Play Store app downloads the speech model (~45 MB) via **Google Play Asset Delivery** over unmetered Wi-Fi.
 
 ### 3. On-Device Personalization & Clipboard
 - **Quick (速成) selection learning:** If enabled, the Chinese words you select in Quick are remembered locally in your device’s private no-backup storage (`allowBackup="false"`) to rank your frequent choices higher. You can disable this feature or clear your learned history at any time in **Settings**.
@@ -43,8 +43,8 @@
 
 ### 2. 咪高峰與離線語音輸入（`android.permission.RECORD_AUDIO`）
 - 語音輸入屬於可選用功能。只有當你主動撳鍵盤上嘅咪高峰掣講嘢時，系統先會讀取咪高峰音訊。
-- 語音音訊只會喺本機記憶體內由離線語音識別模型（`Qwen3-ASR-1.7B-Cantonese-HK`，基於 `Qwen/Qwen3-ASR-1.7B`）即時轉成文字，**絕不會儲存成檔案或上傳到任何地方**。
-- 當你開啟語音輸入並允許咪高峰權限後，Google Play 商店會透過 **Google Play Asset Delivery** 於不限數據用量嘅 Wi-Fi 下載約 1.5 GB 語音模型。
+- 語音音訊只會喺本機記憶體內由離線語音識別模型（`TinyASR-Cantonese-HK`，基於 `TelegramMessenger/TinyASR`）即時轉成文字，**絕不會儲存成檔案或上傳到任何地方**。
+- 當你開啟語音輸入並允許咪高峰權限後，Google Play 商店會透過 **Google Play Asset Delivery** 於不限數據用量嘅 Wi-Fi 下載約 45 MB 語音模型。
 
 ### 3. 本機個人化記錄與剪貼簿
 - **速成選字習慣學習：** 開啟後，你喺速成揀過嘅中文字詞只會儲存喺本機私密且不作雲端備份嘅空間（`allowBackup="false"`），方便優先顯示常用字詞。你可隨時喺 **設定** 關閉此功能或撳「清除學習記錄」。

@@ -137,14 +137,21 @@ def verify_package(project, package, app_build_dir=None):
             check(archive,prefix+'lib/arm64-v8a/'+library,stripped)
         packs=[]
         if bundle:
-            for letter in 'abc':
-                name='model_pack_'+letter
-                entries=[n for n in archive.namelist() if n.startswith(name+'/assets/') and n.endswith('.safetensors')]
-                if not entries:raise ValueError('Missing asset pack: '+name)
-                for entry in entries:
-                    source=project/name/'src/main'/entry.split('/',1)[1]
+            tiny_entries=[n for n in archive.namelist() if n.startswith('model_pack_a/assets/') and (n.endswith('.tzf') or n.endswith('silero_vad.onnx'))]
+            if len(tiny_entries)>=2:
+                for entry in tiny_entries:
+                    source=project/'model_pack_a'/'src/main'/entry.split('/',1)[1]
                     if archive.getinfo(entry).file_size!=source.stat().st_size:raise ValueError('Asset pack size mismatch: '+entry)
-                packs.append(name)
+                packs.append('model_pack_a')
+            else:
+                for letter in 'abc':
+                    name='model_pack_'+letter
+                    entries=[n for n in archive.namelist() if n.startswith(name+'/assets/') and n.endswith('.safetensors')]
+                    if not entries:raise ValueError('Missing asset pack: '+name)
+                    for entry in entries:
+                        source=project/name/'src/main'/entry.split('/',1)[1]
+                        if archive.getinfo(entry).file_size!=source.stat().st_size:raise ValueError('Asset pack size mismatch: '+entry)
+                    packs.append(name)
     return {'passed':True,'package':str(package),'checked_sha256':checked,'asset_packs':packs,'native_build_directory':str(app_build_dir)}
 
 if __name__=='__main__':

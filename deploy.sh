@@ -28,9 +28,10 @@ fi
 QWEN_ASR_DIR="${QWEN_ASR_DIR:-$PROJECT_DIR/../QwenASR}"
 QWEN_ASR_TARGET_DIR="${QWEN_ASR_TARGET_DIR:-/private/tmp/qwen-asr-android-release-target}"
 
-# Where the converted model lives on the build machine. scripts/reshard_model.py
-# combines and splits its model*.safetensors tensors into three <512 MiB shards.
-SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/Qwen3-ASR-1.7B-Cantonese-HK-v2.1-exp21-g32tie}"
+# Where the ASR model lives on the build machine.
+# Default is the 44.4 MB INT4 TinyASR Cantonese-HK champion (model.tzf + silero_vad.onnx),
+# which fits cleanly in a single Play Asset Delivery pack (model_pack_a).
+SOURCE_MODEL_DIR="${SOURCE_MODEL_DIR:-/Volumes/SSD/TinyASR-Cantonese-HK-v2-soup}"
 SHARD_LIMIT_MIB="${SHARD_LIMIT_MIB:-508}"
 # Three asset pack module asset dirs. Shard 1 + tokenizer files go in pack A,
 # shards 2..3 in packs B..C. Files placed here are delivered to the device by Play
@@ -166,24 +167,19 @@ if [ "$NATIVE_ONLY" = "true" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Stage the ASR model into the Play Asset Delivery packs
+# 3. Stage the ASR model into the Play Asset Delivery pack(s)
 # ---------------------------------------------------------------------------
-echo -e "${COLOR_INFO}[Step 3/7] Staging Qwen ASR model shards into 3 asset packs...${COLOR_RESET}"
-ALL_SHARDS_EXIST=true
-for i in 1 2 3; do
-    SHARD_FILE="model-$(printf "%05d" "$i")-of-00003.safetensors"
-    case $i in
-        1) PACK_DIR="$PACK_A_ASSETS" ;;
-        2) PACK_DIR="$PACK_B_ASSETS" ;;
-        3) PACK_DIR="$PACK_C_ASSETS" ;;
-    esac
-    if [ ! -f "$PACK_DIR/$SHARD_FILE" ]; then
-        ALL_SHARDS_EXIST=false
-        break
-    fi
-done
-
-if [ -d "$SOURCE_MODEL_DIR" ]; then
+echo -e "${COLOR_INFO}[Step 3/7] Staging ASR model into Play Asset Delivery pack...${COLOR_RESET}"
+if [ -f "$SOURCE_MODEL_DIR/model.tzf" ] && [ -f "$SOURCE_MODEL_DIR/silero_vad.onnx" ]; then
+    rm -rf "$PACK_A_ASSETS" "$PACK_B_ASSETS" "$PACK_C_ASSETS" 2>/dev/null || true
+    mkdir -p "$PACK_A_ASSETS"
+    cp "$SOURCE_MODEL_DIR/model.tzf" "$PACK_A_ASSETS/model.tzf"
+    cp "$SOURCE_MODEL_DIR/silero_vad.onnx" "$PACK_A_ASSETS/silero_vad.onnx"
+    echo -e "${COLOR_SUCCESS}TinyASR model (model.tzf + silero_vad.onnx) staged into model_pack_a.${COLOR_RESET}"
+elif [ -f "$PACK_A_ASSETS/model.tzf" ] && [ -f "$PACK_A_ASSETS/silero_vad.onnx" ]; then
+    rm -rf "$PACK_B_ASSETS"/* "$PACK_C_ASSETS"/* 2>/dev/null || true
+    echo -e "${COLOR_SUCCESS}TinyASR model already staged in model_pack_a. Skipping copy.${COLOR_RESET}"
+elif [ -d "$SOURCE_MODEL_DIR" ]; then
     if ! command -v python3 &> /dev/null; then
         echo -e "${COLOR_ERROR}Error: python3 required to reshard the model.${COLOR_RESET}"
         exit 1
@@ -194,12 +190,8 @@ if [ -d "$SOURCE_MODEL_DIR" ]; then
         --limit-mib "$SHARD_LIMIT_MIB" \
         --packs "$PACK_A_ASSETS" "$PACK_B_ASSETS" "$PACK_C_ASSETS"
     echo -e "${COLOR_SUCCESS}Shards staged into all 3 asset packs.${COLOR_RESET}"
-elif [ "$ALL_SHARDS_EXIST" = "true" ]; then
-    echo -e "${COLOR_SUCCESS}Shards already staged. Skipping reshard.${COLOR_RESET}"
 else
-    echo -e "${COLOR_ERROR}Error: Shards not staged and source '$SOURCE_MODEL_DIR' not found.${COLOR_RESET}"
-    echo -e "${COLOR_ERROR}Either place shards under packs A-E,${COLOR_RESET}"
-    echo -e "${COLOR_ERROR}or place the source model at '$SOURCE_MODEL_DIR' so the script can shard it.${COLOR_RESET}"
+    echo -e "${COLOR_ERROR}Error: ASR model not staged and source '$SOURCE_MODEL_DIR' not found.${COLOR_RESET}"
     exit 1
 fi
 
@@ -295,10 +287,10 @@ md5_of() {
 
 LOCAL_TESTING_DIR="/sdcard/Android/data/$PACKAGE/files/local_testing"
 
-# Freshness check across both packs: skip the full install only when every
-# pack's master split on-device matches what we just built.
+# Freshness check: skip the full install only when the pack's master split
+# on-device matches what we just built.
 NEED_FULL_INSTALL=false
-for PACK in model_pack_a model_pack_b model_pack_c model_pack_d; do
+for PACK in model_pack_a; do
     PACK_ENTRY=$(unzip -Z1 "$APKS_PATH" 2>/dev/null | grep -E "${PACK}.*\.apk$" | head -n1)
     DEVICE_PACK="$LOCAL_TESTING_DIR/${PACK}-master.apk"
     if [ -z "$PACK_ENTRY" ]; then

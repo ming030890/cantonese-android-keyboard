@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 全新超輕量離線語音模型：語音包由 1.5 GB 大幅縮減至約 45 MB（縮小逾 30 倍），下載更快、佔用空間極少，而且香港廣東話同中英夾雜識別更準確、即時出字更流暢。\n• ARM64 本機語音推理引擎全面優化，針對手機大核調度降低耗電同延遲。"
+  },
+  {
+    "language": "en-US",
+    "text": "• New ultra-lightweight offline voice model: reduced voice download size by over 30× from 1.5 GB to ~45 MB, with higher accuracy and faster real-time transcription for Hong Kong Cantonese and Cantonese-English code-switching.\n• Optimized ARM64 on-device speech engine with performance-cluster scheduling for lower latency and battery use."
+  }
+]

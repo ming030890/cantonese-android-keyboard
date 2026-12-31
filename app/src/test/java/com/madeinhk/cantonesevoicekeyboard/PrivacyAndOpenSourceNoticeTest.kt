@@ -19,8 +19,8 @@ class PrivacyAndOpenSourceNoticeTest {
         assertTrue(OPEN_SOURCE_NOTICE_SECTIONS.isNotEmpty())
 
         val first = OPEN_SOURCE_NOTICE_SECTIONS.first()
-        assertTrue(first.title.contains("Qwen3-ASR-1.7B-Cantonese-HK"))
-        assertTrue(first.assetPath == "licenses/Qwen3-ASR-Cantonese-HK.txt")
+        assertTrue(first.title.contains("TinyASR"))
+        assertTrue(first.assetPath == "licenses/TinyASR.txt")
 
         for (section in OPEN_SOURCE_NOTICE_SECTIONS) {
             val file = File(assetsDir, section.assetPath)
@@ -28,9 +28,9 @@ class PrivacyAndOpenSourceNoticeTest {
             assertTrue("Empty open-source notice asset: ${section.assetPath}", file.readText().isNotBlank())
         }
 
-        val asrNotice = File(assetsDir, "licenses/Qwen3-ASR-Cantonese-HK.txt").readText()
-        assertTrue(asrNotice.contains("joe2643/Qwen3-ASR-1.7B-Cantonese-HK"))
-        assertTrue(asrNotice.contains("Qwen/Qwen3-ASR-1.7B"))
+        val asrNotice = File(assetsDir, "licenses/TinyASR.txt").readText()
+        assertTrue(asrNotice.contains("TelegramMessenger/TinyASR"))
+        assertTrue(asrNotice.contains("dkaraush/tinyasr"))
         assertTrue(asrNotice.contains("Apache License"))
     }
 
@@ -46,8 +46,8 @@ class PrivacyAndOpenSourceNoticeTest {
         assertTrue(zhHans.contains("我们绝不会将你输入的内容发送到任何服务器。"))
 
         for ((locale, xml) in listOf("en" to en, "zh-Hant" to zhHant, "zh-Hans" to zhHans)) {
-            assertTrue("Missing ASR model in $locale open_source_card_summary", xml.contains("Qwen3-ASR-1.7B-Cantonese-HK"))
-            assertTrue("Missing base ASR model in $locale open_source_asr_summary", xml.contains("Qwen/Qwen3-ASR-1.7B"))
+            assertTrue("Missing ASR model in $locale open_source_card_summary", xml.contains("TelegramMessenger/TinyASR"))
+            assertTrue("Missing ASR engine in $locale open_source_asr_summary", xml.contains("tinyasr"))
         }
     }
 
