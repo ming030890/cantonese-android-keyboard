@@ -42,7 +42,9 @@ import androidx.navigation3.runtime.NavKey
 import com.madeinhk.cantonesevoicekeyboard.BuildConfig
 import com.madeinhk.cantonesevoicekeyboard.CantoneseInputMethodService
 import com.madeinhk.cantonesevoicekeyboard.DebugAudio
+import com.madeinhk.cantonesevoicekeyboard.DebugAudioLanUploader
 import com.madeinhk.cantonesevoicekeyboard.DebugAudioSettings
+import kotlinx.coroutines.launch
 import com.madeinhk.cantonesevoicekeyboard.DebugHandwriting
 import com.madeinhk.cantonesevoicekeyboard.DebugHandwritingSettings
 import com.madeinhk.cantonesevoicekeyboard.KeyboardSettings
@@ -79,6 +81,14 @@ fun SettingsScreen(
     var storeDebugHandwriting by remember {
         mutableStateOf(DebugHandwritingSettings.isStoreDebugHandwritingEnabled(context))
     }
+    var collectAudioToLan by remember {
+        mutableStateOf(DebugAudioSettings.isCollectAudioToLanEnabled(context))
+    }
+    var lanCollectorUrl by remember {
+        mutableStateOf(DebugAudioSettings.getLanCollectorUrl(context))
+    }
+    var lanHealthStatus by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
 
     fun queryKeyboardEnabled(): Boolean {
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -174,22 +184,52 @@ fun SettingsScreen(
         onBack = onBack,
         onPrivacyNotice = { showPrivacyNotice = true },
         onLicenses = { showLicenses = true },
-        developerOptions = if (BuildConfig.INTERNAL_TOOLS) ({
-            DeveloperOptionsCard(
-                storeDebugAudio = storeDebugAudio,
-                onStoreDebugAudioChange = { enabled ->
-                    DebugAudioSettings.setStoreDebugAudioEnabled(context, enabled)
-                    storeDebugAudio = enabled
-                },
-                onOpenDebugAudio = { onOpenDestination(DebugAudio) },
-                storeDebugHandwriting = storeDebugHandwriting,
-                onStoreDebugHandwritingChange = { enabled ->
-                    DebugHandwritingSettings.setStoreDebugHandwritingEnabled(context, enabled)
-                    storeDebugHandwriting = enabled
-                },
-                onOpenDebugHandwriting = { onOpenDestination(DebugHandwriting) },
-                onOpenPromptedHandwriting = { onOpenDestination(PromptedHandwriting) },
-            )
+        developerOptions = if (BuildConfig.INTERNAL_TRACK || BuildConfig.INTERNAL_TOOLS) ({
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (BuildConfig.INTERNAL_TRACK) {
+                    InternalCollectAudioCard(
+                        enabled = collectAudioToLan,
+                        onEnabledChange = { enabled ->
+                            DebugAudioSettings.setCollectAudioToLanEnabled(context, enabled)
+                            collectAudioToLan = enabled
+                            if (enabled) {
+                                coroutineScope.launch {
+                                    DebugAudioLanUploader.uploadAndFlush(context)
+                                }
+                            }
+                        },
+                        serverUrl = lanCollectorUrl,
+                        onServerUrlChange = { url ->
+                            lanCollectorUrl = url
+                            DebugAudioSettings.setLanCollectorUrl(context, url)
+                        },
+                        healthStatus = lanHealthStatus,
+                        onTestConnection = {
+                            lanHealthStatus = "Checking..."
+                            coroutineScope.launch {
+                                lanHealthStatus = DebugAudioLanUploader.checkHealth(lanCollectorUrl)
+                            }
+                        },
+                    )
+                }
+                if (BuildConfig.INTERNAL_TOOLS) {
+                    DeveloperOptionsCard(
+                        storeDebugAudio = storeDebugAudio,
+                        onStoreDebugAudioChange = { enabled ->
+                            DebugAudioSettings.setStoreDebugAudioEnabled(context, enabled)
+                            storeDebugAudio = enabled
+                        },
+                        onOpenDebugAudio = { onOpenDestination(DebugAudio) },
+                        storeDebugHandwriting = storeDebugHandwriting,
+                        onStoreDebugHandwritingChange = { enabled ->
+                            DebugHandwritingSettings.setStoreDebugHandwritingEnabled(context, enabled)
+                            storeDebugHandwriting = enabled
+                        },
+                        onOpenDebugHandwriting = { onOpenDestination(DebugHandwriting) },
+                        onOpenPromptedHandwriting = { onOpenDestination(PromptedHandwriting) },
+                    )
+                }
+            }
         }) else null,
         modifier = modifier
     )
@@ -837,6 +877,84 @@ internal fun OpenSourceNoticesCard(
                 color = SecondaryTextColor,
                 lineHeight = 18.sp,
             )
+        }
+    }
+}
+
+@Composable
+internal fun InternalCollectAudioCard(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    serverUrl: String,
+    onServerUrlChange: (String) -> Unit,
+    healthStatus: String?,
+    onTestConnection: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        border = BorderStroke(1.dp, CardBorderColor),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Collect audio (Internal LAN)",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = PrimaryTextColor,
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Send voice WAV & transcript to Mac mini when on the same Wi-Fi.",
+                        fontSize = 13.sp,
+                        color = SecondaryTextColor,
+                        lineHeight = 17.sp,
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onEnabledChange,
+                    colors = settingsSwitchColors(),
+                )
+            }
+            if (enabled) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = onServerUrlChange,
+                    label = { Text("Mac mini URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = healthStatus ?: "Only uploads on Wi-Fi/LAN",
+                        fontSize = 12.sp,
+                        color = SecondaryTextColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onTestConnection) {
+                        Text("Test", color = MintAccentColor)
+                    }
+                }
+            }
         }
     }
 }

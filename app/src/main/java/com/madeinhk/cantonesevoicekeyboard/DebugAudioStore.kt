@@ -150,7 +150,9 @@ class DebugAudioStore private constructor(
         private const val BITS_PER_SAMPLE = 16
 
         fun createIfEnabled(context: Context): DebugAudioStore? {
-            if (!DebugAudioSettings.isStoreDebugAudioEnabled(context)) return null
+            if (!DebugAudioSettings.isStoreDebugAudioEnabled(context) &&
+                !DebugAudioSettings.isCollectAudioToLanEnabled(context)
+            ) return null
 
             return try {
                 val root = recordingsRoot(context) ?: return null

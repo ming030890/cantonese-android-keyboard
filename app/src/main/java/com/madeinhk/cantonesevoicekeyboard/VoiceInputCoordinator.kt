@@ -671,6 +671,13 @@ internal class VoiceInputCoordinator(
                 if (debugStore != null) {
                     if (!discard) {
                         runCatching { debugStore.finish(debugTranscript.toString()) }
+                        context?.let { ctx ->
+                            if (DebugAudioSettings.isCollectAudioToLanEnabled(ctx)) {
+                                scope.launch(Dispatchers.IO) {
+                                    DebugAudioLanUploader.uploadAndFlush(ctx)
+                                }
+                            }
+                        }
                     } else {
                         debugStore.closeAndDelete()
                     }
