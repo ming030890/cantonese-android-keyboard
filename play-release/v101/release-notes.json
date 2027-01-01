@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 語音輸入唔會再喺停頓諗嘢時自動亂加句號，完全交由模型按完整語境自然標點。\n• 優化 ARM64 語音串流效能（快取位置編碼、零記憶體配置語音偵測）並修復多執行緒 i8mm 核心問題。"
+  },
+  {
+    "language": "en-US",
+    "text": "• Voice typing no longer inserts unwanted full stops when you pause to think — punctuation is now handled purely by the model with full context.\n• Optimized ARM64 streaming performance (cached positional basis, zero-alloc VAD) and fixed a multithreaded i8mm kernel bug."
+  }
+]
