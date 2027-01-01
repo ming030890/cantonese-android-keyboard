@@ -275,8 +275,13 @@ internal class VoiceInputCoordinator(
             stop(discard = false)
         } else if (modelLoaded) {
             start()
+        } else if (modelAvailable()) {
+            // Start mic capture immediately at t=0ms while model loads in parallel so
+            // opening syllables are never dropped during cold-start model load.
+            ensureModelLoadingStarted(currentSession(), autoStart = false)
+            start(awaitModelLoad = true)
         } else {
-            ensureModelLoadingStarted(currentSession())
+            ensureModelLoadingStarted(currentSession(), autoStart = true)
         }
     }
 
@@ -352,14 +357,16 @@ internal class VoiceInputCoordinator(
         }
     }
 
-    private fun ensureModelLoadingStarted(session: Long) {
+    private fun ensureModelLoadingStarted(session: Long, autoStart: Boolean = true) {
         if (!enabled || !isInputViewVisible()) return
         if (!modelAvailable()) {
             showDownloadFeedback(context)
             return
         }
         if (modelLoaded || modelLoadingJob?.isActive == true) return
-        _state.value = KeyboardUiState.LoadingModel
+        if (autoStart) {
+            _state.value = KeyboardUiState.LoadingModel
+        }
         val load = scope.launch(Dispatchers.Default) {
             val startedAt = SystemClock.elapsedRealtime()
             try {
@@ -397,8 +404,10 @@ internal class VoiceInputCoordinator(
                     _state.value = KeyboardUiState.Idle
                 } else if (success) {
                     modelLoaded = true
-                    withContext(Dispatchers.Main) {
-                        if (enabled && session == currentSession() && isInputViewVisible()) start()
+                    if (autoStart) {
+                        withContext(Dispatchers.Main) {
+                            if (enabled && session == currentSession() && isInputViewVisible() && !recording) start()
+                        }
                     }
                 } else {
                     _state.value = KeyboardUiState.Error(context.getString(R.string.error_failed_initialize_asr))
@@ -435,8 +444,8 @@ internal class VoiceInputCoordinator(
     internal fun startForTest(replayPcm: ByteArray? = null) = start(replayPcm)
     internal fun stopForTest(discard: Boolean = false): Job? = stop(discard)
 
-    private fun start(replayPcm: ByteArray? = null) {
-        if (!enabled || recording || !modelLoaded) return
+    private fun start(replayPcm: ByteArray? = null, awaitModelLoad: Boolean = false) {
+        if (!enabled || recording || (!modelLoaded && !awaitModelLoad)) return
         val activeEngine = getOrCreateEngine()
 
         // Refresh once per recording so restoring the adb flag also disables logs
@@ -497,7 +506,9 @@ internal class VoiceInputCoordinator(
         recording = true
         _state.value = KeyboardUiState.Recording
 
-        val debugStore = if (editor.isPersonalizedLearningAllowed()) context?.let { DebugAudioStore.createIfEnabled(it) } else null
+        val allowDebugAudio = editor.isPersonalizedLearningAllowed() ||
+            (context != null && DebugAudioSettings.isCollectAudioToLanEnabled(context))
+        val debugStore = if (allowDebugAudio) context?.let { DebugAudioStore.createIfEnabled(it) } else null
         val debugTranscript = StringBuffer()
         val sessionEditorId = currentSession()
         val voiceGeneration = ++generation
@@ -568,7 +579,20 @@ internal class VoiceInputCoordinator(
         session.audioJob = audioJob
 
         // 2. Engine Processing Job on Default dispatcher: owns the engine exclusively
+        val pendingLoadJob = if (!modelLoaded) modelLoadingJob else null
         val engineJob = scope.launch(Dispatchers.Default) {
+            if (pendingLoadJob != null) {
+                trace.mark("model_load_wait_begin")
+                pendingLoadJob.join()
+                trace.mark("model_load_wait_end", "loaded" to modelLoaded)
+                if (!modelLoaded) {
+                    session.discarded = true
+                    recording = false
+                    runCatching { audioSource.stop() }
+                    debugStore?.closeAndDelete()
+                    return@launch
+                }
+            }
             trace.mark("engine_lock_wait_begin")
             engineMutex.withLock {
                 trace.mark("engine_lock_acquired")
