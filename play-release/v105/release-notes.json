@@ -1,0 +1,10 @@
+[
+  {
+    "language": "zh-HK",
+    "text": "• 進一步提升香港廣東話及中英夾雜語音辨識準確度，加強港式英文發音同廣東話聲調辨識。\n• 改進低音量及即時串流收音表現，繼續 100% 離線私隱運作。"
+  },
+  {
+    "language": "en-US",
+    "text": "• Further improved Hong Kong Cantonese and Cantonese-English code-switching voice recognition accuracy, with stronger HK accent and tone handling.\n• Improved quiet-mic and live streaming accuracy while remaining 100% offline and private."
+  }
+]
