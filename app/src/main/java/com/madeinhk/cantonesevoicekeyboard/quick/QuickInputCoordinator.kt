@@ -11,7 +11,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 
-internal data class QuickSuggestionInput(val id: Long, val code: String, val version: Int, val left: String, val right: String)
+internal data class QuickSuggestionInput(
+    val id: Long,
+    val code: String,
+    val version: Int,
+    val left: String,
+    val right: String,
+    val rawLeft: String = left,
+    val rawRight: String = right,
+)
 
 internal class QuickInputCoordinator(
     private val engineLoader: () -> QuickCandidateEngine?,
@@ -91,12 +99,15 @@ internal class QuickInputCoordinator(
     }
     fun publishJoined(input: QuickSuggestionInput, result: com.madeinhk.cantonesevoicekeyboard.english.JoinedSuggestions) {
         if (closed || requestId != input.id || composingText != input.code || currentVersion != input.version) return
-        _candidates.value = transformTexts(personalized(input.version, input.code, input.left, result.chinese))
+        // The Chinese and display lists overlap. Convert each label only once per publication.
+        val converted = HashMap<String, String>()
+        fun convert(texts: List<String>) = texts.map { converted.getOrPut(it) { outputTransform(it) } }.distinct()
+        _candidates.value = convert(personalized(input.version, input.code, input.left, result.chinese))
             .mapIndexed { i, text -> QuickCandidate(text, i) }
         candidatesForCode = input.code
         candidateCodeLength = result.codeLength
         displayedRequest = input.id
-        _joinedCandidates.value = transformTexts(personalized(input.version, input.code, input.left, result.display))
+        _joinedCandidates.value = convert(personalized(input.version, input.code, input.left, result.display))
             .mapIndexed { i, text -> QuickCandidate(text, i) }
     }
 
@@ -263,7 +274,7 @@ internal class QuickInputCoordinator(
         val after = if (onCandidateRequest != null) editor.getTextAfterCursor(256).orEmpty() else ""
         val previous = joinedInput
         if (onCandidateRequest != null && previous != null && previous.code == code && previous.version == version &&
-            previous.left == before.removeSuffix(code) && previous.right == after &&
+            previous.rawLeft == before.removeSuffix(code) && previous.rawRight == after &&
             (displayedRequest == requestId || isCandidateRequestActive?.invoke(previous.id) == true)) return
         pending?.cancel()
         val id = ++requestId
@@ -282,8 +293,10 @@ internal class QuickInputCoordinator(
                     id,
                     code,
                     version,
-                    contextToTraditional(leftBefore),
-                    contextToTraditional(after),
+                    previous?.takeIf { it.rawLeft == leftBefore }?.left ?: contextToTraditional(leftBefore),
+                    previous?.takeIf { it.rawRight == after }?.right ?: contextToTraditional(after),
+                    leftBefore,
+                    after,
                 )
                 joinedInput = input
                 request(input)

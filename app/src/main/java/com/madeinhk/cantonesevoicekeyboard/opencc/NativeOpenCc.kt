@@ -22,13 +22,15 @@ internal class NativeOpenCc(
     private var handle: Long = 0L
     @Volatile
     private var closed = false
+    @Volatile
+    private var initializationFailed = false
     private val lock = Any()
 
     private fun ensureHandle(): Long {
         val current = handle
-        if (current != 0L || closed) return current
+        if (current != 0L || closed || initializationFailed) return current
         return synchronized(lock) {
-            if (handle != 0L || closed) return@synchronized handle
+            if (handle != 0L || closed || initializationFailed) return@synchronized handle
             val assets = context.applicationContext.assets
             val created = runCatching {
                 assets.openFd(assetPath).use { afd ->
@@ -46,6 +48,7 @@ internal class NativeOpenCc(
                     Log.w("NativeOpenCc", "Failed to load $assetPath", err)
                 }.getOrDefault(0L)
             }
+            initializationFailed = created == 0L
             handle = created
             created
         }

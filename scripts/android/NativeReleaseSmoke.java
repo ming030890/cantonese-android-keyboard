@@ -1,4 +1,5 @@
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.util.Log;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
@@ -56,6 +57,26 @@ public final class NativeReleaseSmoke {
         } finally {
             call(quick, "nativeDestroy", new Class<?>[]{long.class}, quickHandle);
         }
+        Log.i("NativeReleaseSmoke", "Loading OpenCC JNI");
+        Class<?> opencc = Class.forName("com.madeinhk.cantonesevoicekeyboard.opencc.NativeOpenCc", true, loader);
+        long openccHandle;
+        try (AssetFileDescriptor model = context.getAssets().openFd("opencc/anotheropencc.aocc")) {
+            openccHandle = (Long) call(opencc, "nativeCreateFromFd",
+                    new Class<?>[]{int.class, long.class, long.class},
+                    model.getParcelFileDescriptor().getFd(), model.getStartOffset(), model.getLength());
+        }
+        if (openccHandle == 0) throw new AssertionError("OpenCC JNI initialization failed");
+        try {
+            Class<?>[] conversionArgs = {long.class, String.class, boolean.class};
+            String simplified = (String) call(opencc, "nativeConvert", conversionArgs,
+                    openccHandle, "Hello 廣東話鍵盤!", true);
+            if (!"Hello 广东话键盘!".equals(simplified)) throw new AssertionError("Traditional to Simplified conversion failed");
+            String traditional = (String) call(opencc, "nativeConvert", conversionArgs,
+                    openccHandle, simplified, false);
+            if (!"Hello 廣東話鍵盤!".equals(traditional)) throw new AssertionError("Simplified to Traditional conversion failed");
+        } finally {
+            call(opencc, "nativeDestroy", new Class<?>[]{long.class}, openccHandle);
+        }
         Log.i("NativeReleaseSmoke", "Loading handwriting JNI");
         Class<?> handwriting = Class.forName("com.madeinhk.cantonesevoicekeyboard.hwr.HandwritingRecognizer", true, loader);
         long hwrHandle = (Long) call(handwriting, "nativeCreate", fiveBytes,
@@ -74,7 +95,7 @@ public final class NativeReleaseSmoke {
         Class<?> asr = Class.forName("com.qwenasr.QAsrEngine", true, loader);
         boolean diagnostics = (Boolean) call(asr, "nativeConfigureDiagnostics", new Class<?>[]{boolean.class}, false);
         if (diagnostics) throw new AssertionError("ASR diagnostics enabled in release");
-        System.out.println("{\"passed\":true,\"minified_jni\":[\"quick\",\"english\",\"handwriting\",\"asr_configuration\"],\"workmanager_database_retained\":true}");
+        System.out.println("{\"passed\":true,\"minified_jni\":[\"quick\",\"english\",\"opencc\",\"handwriting\",\"asr_configuration\"],\"workmanager_database_retained\":true}");
         System.exit(0);
     }
 }

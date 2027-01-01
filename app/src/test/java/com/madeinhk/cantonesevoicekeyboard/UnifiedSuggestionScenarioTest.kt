@@ -97,6 +97,44 @@ class UnifiedSuggestionScenarioTest {
         }
     }
 
+    @Test fun simplifiedContextDoesNotRestartUnchangedPredictions() = runTest {
+        val engine = Engine()
+        val worker = Worker()
+        var contextConversions = 0
+        var candidateConversions = 0
+        val converter = object : com.madeinhk.cantonesevoicekeyboard.opencc.ChineseScriptConverter {
+            override fun toSimplified(text: String): String {
+                candidateConversions++
+                return text.replace("候選", "候选")
+            }
+            override fun toTraditional(text: String): String {
+                contextConversions++
+                return text.replace("广东话", "廣東話")
+            }
+        }
+        KeyboardScenario(initialText = "广东话", clipboardText = null,
+            initialSimplifiedOutput = true, scriptConverter = converter,
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            englishDispatcher = worker, unifiedEngine = engine).use { s ->
+                s.start()
+                runCurrent()
+                worker.drain(testScheduler)
+                assertEquals(listOf("廣東話"), engine.contexts)
+                s.controller.onSelectionChanged()
+                runCurrent()
+                worker.drain(testScheduler)
+                assertEquals(listOf("廣東話"), engine.contexts)
+                s.type("a")
+                runCurrent()
+                worker.drain(testScheduler)
+                assertTrue(s.snapshot().quickCandidates.any { it.text == "a候选" })
+                assertEquals(1, contextConversions)
+                assertEquals(1, candidateConversions)
+                s.choose("a候选")
+                assertEquals("广东话a候选", s.editor.text)
+            }
+    }
+
     @Test fun longCompositionDoesNotLeakIntoTheLeftContextWindow() = runTest {
         val engine = Engine(); val worker = Worker()
         val raw = "hion".repeat(150)

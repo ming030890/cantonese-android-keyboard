@@ -3,6 +3,9 @@
 -keep,allowoptimization class com.qwenasr.QAsrEngine { native <methods>; }
 -keep,allowoptimization class com.qwenasr.QAsrEngine$Companion { native <methods>; }
 
+-keep,allowoptimization class com.madeinhk.cantonesevoicekeyboard.opencc.NativeOpenCc { native <methods>; }
+-keep,allowoptimization class com.madeinhk.cantonesevoicekeyboard.opencc.NativeOpenCc$Companion { native <methods>; }
+
 # Native code invokes these interface methods by name on the supplied object.
 -keep,allowoptimization interface com.qwenasr.QAsrEngine$VadListener { *; }
 -keepclassmembers,allowoptimization class * implements com.qwenasr.QAsrEngine$VadListener {
