@@ -11,6 +11,7 @@ REQUIRED_NOTICES = (
     "licenses/KleidiAI.txt",
     "licenses/OpenBLAS.txt",
     "licenses/SCOWL.txt",
+    "licenses/anotheropencc.txt",
     "licenses/english_dictionary/DERIVATION.txt",
     "licenses/english_dictionary/README_en_GB.txt",
     "licenses/english_dictionary/GPL-2.0.txt",

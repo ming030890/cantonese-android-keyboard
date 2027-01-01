@@ -11,6 +11,8 @@ import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
@@ -25,6 +27,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.madeinhk.cantonesevoicekeyboard.theme.CantoneseVoiceKeyboardTheme
+import com.madeinhk.cantonesevoicekeyboard.theme.KeyboardThemeId
 import com.madeinhk.cantonesevoicekeyboard.ui.keyboard.KeyboardScreen
 
 class CantoneseInputMethodService :
@@ -71,7 +74,8 @@ class CantoneseInputMethodService :
             setViewTreeViewModelStoreOwner(this@CantoneseInputMethodService)
             setViewTreeSavedStateRegistryOwner(this@CantoneseInputMethodService)
             setContent {
-                CantoneseVoiceKeyboardTheme {
+                val keyboardTheme by KeyboardSettings.keyboardThemeFlow.collectAsState()
+                CantoneseVoiceKeyboardTheme(themeId = KeyboardThemeId.fromId(keyboardTheme)) {
                     KeyboardScreen(
                         uiState = controller.uiState,
                         volumeLevel = controller.volumeLevel,
@@ -93,6 +97,8 @@ class CantoneseInputMethodService :
                         chinesePunctuation = controller.chinesePunctuation,
                         swipeEnabled = controller.swipeEnabled,
                         activeTableMethodId = controller.activeTableMethodId,
+                        simplifiedOutput = controller.simplifiedOutput,
+                        onToggleSimplifiedOutput = controller::toggleSimplifiedOutput,
                         onTouchEvidence = controller::onTouchEvidence,
                         onSwipeGesture = controller::onSwipeGesture,
                         onVisiblePanelChanged = controller::onVisiblePanelChanged,

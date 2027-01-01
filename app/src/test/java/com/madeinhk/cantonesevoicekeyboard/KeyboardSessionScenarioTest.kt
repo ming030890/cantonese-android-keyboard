@@ -30,9 +30,9 @@ class KeyboardSessionScenarioTest {
     }
 
     @Test
-    fun clipboardWinsIdlePredictionsThenTypingHidesIt() = KeyboardScenario().use { s ->
+    fun clipboardWinsIdlePredictionsThenTypingHidesIt() = KeyboardScenario(initialText = "你").use { s ->
         s.start()
-        assertEquals(listOf("我", "你"), s.snapshot().quickCandidates.map { it.text })
+        assertEquals(listOf("好", "哋"), s.snapshot().quickCandidates.map { it.text })
         assertEquals("copied text", s.snapshot().clipboard?.preview)
         assertEquals(KeyboardToolbarContent.Clipboard, s.snapshot().toolbar())
         s.type("o")

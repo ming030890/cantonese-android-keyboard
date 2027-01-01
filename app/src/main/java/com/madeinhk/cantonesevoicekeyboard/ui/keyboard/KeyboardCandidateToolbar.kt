@@ -26,6 +26,8 @@ import com.madeinhk.cantonesevoicekeyboard.hwr.HandwritingCandidate
 import com.madeinhk.cantonesevoicekeyboard.theme.BrandTheme
 
 internal data class TextToolbarKeys(
+    val menu: KeyModel,
+    val toggleScript: KeyModel,
     val settings: KeyModel,
     val voice: KeyModel,
     val clipboard: KeyModel,
@@ -43,6 +45,16 @@ internal fun registerTextToolbarKeys(
     candidates: List<HandwritingCandidate> = emptyList(),
 ): TextToolbarKeys =
     TextToolbarKeys(
+        menu = keyRegistry.key(
+            id = "toolbar.menu",
+            data = KeyData("toolbar.menu", KeyboardKeyKind.ToolbarMenu, text = "Menu"),
+            rowId = "toolbar",
+        ),
+        toggleScript = keyRegistry.key(
+            id = "toolbar.script",
+            data = KeyData("toolbar.script", KeyboardKeyKind.ToggleScript, text = "繁/简"),
+            rowId = "toolbar",
+        ),
         settings = keyRegistry.key(
             id = "toolbar.settings",
             data = KeyData("toolbar.settings", KeyboardKeyKind.Settings, text = "Settings"),
@@ -89,6 +101,9 @@ internal fun registerTextToolbarKeys(
         },
     )
 
+private val CandidatePageArrowWidth = 36.dp
+private val MinCandidateChipWidth = 40.dp
+
 @Composable
 internal fun HandwritingCandidateStrip(
     candidates: List<HandwritingCandidate>,
@@ -101,8 +116,8 @@ internal fun HandwritingCandidateStrip(
     val density = LocalDensity.current
     val candidateStyle = LocalTextStyle.current
     val widths = candidates.map { candidate ->
-        with(density) { textMeasurer.measure(candidate.text, candidateStyle.copy(fontSize = candidateFontSize(candidate.text))).size.width.toDp() + 16.dp }
-            .coerceAtLeast(56.dp)
+        with(density) { textMeasurer.measure(candidate.text, candidateStyle.copy(fontSize = candidateFontSize(candidate.text))).size.width.toDp() + 14.dp }
+            .coerceAtLeast(MinCandidateChipWidth)
     }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableWidth = maxWidth
@@ -140,17 +155,23 @@ internal fun HandwritingCandidateStrip(
                     .fillMaxHeight(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val expandToFill = hasNext || hasPrevious
+                val contentBudget = (availableWidth - CandidatePageArrowWidth *
+                    ((if (hasPrevious) 1 else 0) + (if (hasNext) 1 else 0))).coerceAtLeast(1.dp)
                 repeat(pageCapacity) { slot ->
                     val candidate = pageCandidates.getOrNull(slot)
                     if (slot > 0 && candidate != null) CandidateDivider()
                     if (candidate != null) {
+                        val desiredWidth = widths[firstCandidate + slot].coerceAtMost(contentBudget)
                         ToolbarCandidateVisual(
                             key = keys.candidates[firstCandidate + slot],
                             keyRegistry = keyRegistry,
                             candidate = candidate,
-                            modifier = Modifier.width(widths[firstCandidate + slot].coerceAtMost(
-                                (availableWidth - KeyboardUiDefaults.ToolbarIconTouchSize *
-                                    ((if (hasPrevious) 1 else 0) + (if (hasNext) 1 else 0))).coerceAtLeast(1.dp))),
+                            modifier = if (expandToFill) {
+                                Modifier.weight(desiredWidth.value)
+                            } else {
+                                Modifier.width(desiredWidth)
+                            },
                         )
                     } else {
                         Spacer(
@@ -180,7 +201,7 @@ internal fun textCandidatePages(widths: List<Dp>, availableWidth: Dp): List<Hand
     var first = 0
     while (first < widths.size) {
         val previous = first > 0
-        val withoutNext = (availableWidth - if (previous) KeyboardUiDefaults.ToolbarIconTouchSize else 0.dp)
+        val withoutNext = (availableWidth - if (previous) CandidatePageArrowWidth else 0.dp)
             .coerceAtLeast(1.dp)
         fun fits(budget: Dp): Int {
             var used = 0.dp
@@ -194,7 +215,7 @@ internal fun textCandidatePages(widths: List<Dp>, availableWidth: Dp): List<Hand
         }
         val remaining = widths.size - first
         val last = fits(withoutNext) == remaining
-        val capacity = if (last) remaining else fits((withoutNext - KeyboardUiDefaults.ToolbarIconTouchSize).coerceAtLeast(1.dp))
+        val capacity = if (last) remaining else fits((withoutNext - CandidatePageArrowWidth).coerceAtLeast(1.dp))
         pages += HandwritingCandidatePage(first, capacity, previous, !last)
         first += capacity
     }
@@ -269,11 +290,14 @@ private fun CandidatePageArrow(
     accessibilityDescription: String,
 ) {
     Box(
-        modifier = Modifier.size(KeyboardUiDefaults.ToolbarIconTouchSize),
+        modifier = Modifier
+            .width(CandidatePageArrowWidth)
+            .height(KeyboardUiDefaults.ToolbarIconTouchSize),
         contentAlignment = Alignment.Center,
     ) {
         if (visible) {
             ToolbarIconVisual(
+                modifier = Modifier.width(CandidatePageArrowWidth),
                 key = key,
                 keyRegistry = keyRegistry,
                 accessibilityDescription = accessibilityDescription,
@@ -293,8 +317,8 @@ private fun CandidateDivider() {
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(30.dp)
-            .background(BrandTheme.colors.keyboardKeyOnSurface.copy(alpha = 0.28f)),
+            .height(20.dp)
+            .background(BrandTheme.colors.keyboardKeyOnSurface.copy(alpha = 0.18f)),
     )
 }
 
@@ -325,7 +349,7 @@ private fun ToolbarCandidateVisual(
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
         )
     }
 }

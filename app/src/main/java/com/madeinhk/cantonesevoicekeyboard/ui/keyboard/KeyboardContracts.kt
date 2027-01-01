@@ -16,6 +16,8 @@ enum class KeyboardKeyKind {
     SymbolMore,
     Emoji,
     Settings,
+    ToolbarMenu,
+    ToggleScript,
     Candidate,
     CandidatePrevious,
     CandidateNext,

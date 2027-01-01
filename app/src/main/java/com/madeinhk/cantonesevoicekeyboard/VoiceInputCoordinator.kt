@@ -52,6 +52,8 @@ internal class VoiceInputCoordinator(
 
     init { if (BuildConfig.DEBUG) debugInstance = this }
 
+    var outputTransform: (String) -> String = { it }
+
     private var latency: VoiceLatencyTrace? = null
 
     internal val debugVisible: Boolean get() = isInputViewVisible()
@@ -627,8 +629,9 @@ internal class VoiceInputCoordinator(
                                 sessionEditorId == currentSession() &&
                                 !session.discarded
                             ) {
-                                editor.setComposingText(text)
-                                trace.editor(text, callbackAt)
+                                val outputText = outputTransform(text)
+                                editor.setComposingText(outputText)
+                                trace.editor(outputText, callbackAt)
                             } else {
                                 trace.mark("editor_skipped", "visible" to isInputViewVisible(),
                                     "session" to currentSession(), "expected_session" to sessionEditorId)

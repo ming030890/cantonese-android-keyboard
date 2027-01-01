@@ -73,10 +73,10 @@ class KeyboardQaContractTest {
     }
 
     @Test
-    fun cb05_absentClipboardAllowsIdlePredictions() = KeyboardScenario(clipboardText = null).use { s ->
+    fun cb05_absentClipboardAllowsIdlePredictions() = KeyboardScenario(initialText = "你", clipboardText = null).use { s ->
         s.start()
         assertEquals(KeyboardToolbarContent.Candidates, s.snapshot().toolbar())
-        assertEquals(listOf("我", "你"), s.snapshot().quickCandidates.map { it.text })
+        assertEquals(listOf("好", "哋"), s.snapshot().quickCandidates.map { it.text })
         s.copy("")
         assertNull(s.snapshot().clipboard)
         assertEquals(KeyboardToolbarContent.Candidates, s.snapshot().toolbar())

@@ -36,6 +36,8 @@ internal class KeyboardScenario(
     personalization: com.madeinhk.cantonesevoicekeyboard.quick.QuickPersonalization? = null,
     tableSpec: TableInputMethodSpec = QuickMethodSpec,
     initialTableId: Int = tableSpec.defaultTableId,
+    scriptConverter: com.madeinhk.cantonesevoicekeyboard.opencc.ChineseScriptConverter? = null,
+    initialSimplifiedOutput: Boolean = false,
 ) : AutoCloseable {
     val editor = MemoryKeyboardEditor(initialText)
     val engine = ScenarioQuickEngine()
@@ -58,18 +60,29 @@ internal class KeyboardScenario(
             boundaryWorker = boundaryDispatcher ?: englishDispatcher ?: if (scope == null) kotlinx.coroutines.Dispatchers.Unconfined else lookupDispatcher,
             previewWorker = previewDispatcher ?: englishDispatcher ?: if (scope == null) kotlinx.coroutines.Dispatchers.Unconfined else lookupDispatcher)
     }
+    var simplifiedOutputEnabled = initialSimplifiedOutput
     val controller = KeyboardSessionController(
         editor,
-        KeyboardSessionSettings({ enabledLayouts }, { quickVersion }, { it in autocorrectLayouts }, { autoCapitalizationEnabled }),
+        KeyboardSessionSettings(
+            { enabledLayouts },
+            { quickVersion },
+            { it in autocorrectLayouts },
+            { autoCapitalizationEnabled },
+            { simplifiedOutputEnabled },
+            { simplifiedOutputEnabled = it },
+        ),
     ) { editor, session, visible -> KeyboardSessionDependencies(sessionVoice, quick,
-        handwritingFactory?.invoke(editor, session, visible) ?: handwriting, suggestions, english, specialFields) }
+        handwritingFactory?.invoke(editor, session, visible) ?: handwriting, suggestions, english, specialFields, scriptConverter) }
 
     // The same key receiver handles down/up/cancel in the real screen.
     var emojiSearch = EmojiSearchState()
+    var toolbarMenuOpen = false
+    var settingsOpenedCount = 0
     private val editorReceiver = KeyboardScreenInputReceiver().apply {
         onTouchEvidence = controller::onTouchEvidence
         onInterruptVoice = controller::interruptVoiceInput
         onCommitText = { text ->
+            toolbarMenuOpen = false
             dispatchKeyboardText(
                 controller.keyboardInputMode.value,
                 text,
@@ -78,13 +91,37 @@ internal class KeyboardScenario(
                 quick.activeMethodSpec()::acceptsKey,
             )
         }
-        onDelete = controller::deleteSurroundingText
-        onSendSpace = controller::sendSpace
-        onSendEnter = controller::sendEnter
-        onCandidateTapped = controller::selectCandidate
-        onPasteClipboard = controller::pasteClipboard
-        onToggleRecording = controller::toggleRecording
+        onDelete = {
+            toolbarMenuOpen = false
+            controller.deleteSurroundingText()
+        }
+        onSendSpace = {
+            toolbarMenuOpen = false
+            controller.sendSpace()
+        }
+        onSendEnter = {
+            toolbarMenuOpen = false
+            controller.sendEnter()
+        }
+        onCandidateTapped = { candidate ->
+            toolbarMenuOpen = false
+            controller.selectCandidate(candidate)
+        }
+        onPasteClipboard = {
+            toolbarMenuOpen = false
+            controller.pasteClipboard()
+        }
+        onToggleRecording = {
+            toolbarMenuOpen = false
+            controller.toggleRecording()
+        }
         onToggleUppercase = controller::onToggleShift
+        onToggleToolbarMenu = { toolbarMenuOpen = !toolbarMenuOpen }
+        onToggleSimplifiedOutput = controller::toggleSimplifiedOutput
+        onOpenSettings = {
+            toolbarMenuOpen = false
+            settingsOpenedCount++
+        }
     }
 
     private val receiver = EmojiSearchInputReceiver(editorReceiver, { emojiSearch }, { emojiSearch = it })

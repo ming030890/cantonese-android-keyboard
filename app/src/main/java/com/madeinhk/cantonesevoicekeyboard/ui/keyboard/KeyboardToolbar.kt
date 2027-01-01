@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.madeinhk.cantonesevoicekeyboard.KeyboardUiState
 import com.madeinhk.cantonesevoicekeyboard.R
@@ -69,16 +70,25 @@ internal fun UnifiedKeyboardToolbar(
     onAutofillBoundsChanged: (Rect) -> Unit,
     handwritingCandidatePage: Int,
     onHandwritingCandidatePageChanged: (Int) -> Unit,
+    toolbarMenuOpen: Boolean = false,
+    simplifiedOutput: Boolean = false,
+    surfaceEngine: ToolbarSurfaceEngine = DefaultToolbarSurfaceEngine,
 ) {
     val keyboardColors = BrandTheme.colors
-    val content = keyboardToolbarContent(
+    val toolbarContext = ToolbarContext(
         voice = voiceState,
+        toolbarMenuOpen = toolbarMenuOpen,
         secondaryAction = secondaryAction,
         hasCandidates = showHandwritingCandidates && candidates.isNotEmpty(),
         handwritingError = handwritingError.takeIf { showHandwritingCandidates },
         handwritingBusy = showHandwritingCandidates && handwritingBusy,
+        simplifiedOutput = simplifiedOutput,
     )
+    val content = surfaceEngine.resolve(toolbarContext)
     val candidatesVisible = content == KeyboardToolbarContent.Candidates
+    val showMenuPills = surfaceEngine.showsIdleActions(toolbarContext)
+    val showCloseChevron = surfaceEngine.showsCloseChevron(toolbarContext)
+    val registeredIdleActions = surfaceEngine.idleActions(toolbarContext)
 
     Row(
         modifier = Modifier
@@ -88,7 +98,12 @@ internal fun UnifiedKeyboardToolbar(
         horizontalArrangement = Arrangement.spacedBy(KeyboardUiDefaults.ToolbarIconSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ToolbarSettingsVisual(key = keys.settings, keyRegistry = keyRegistry)
+        ToolbarMenuToggleVisual(
+            key = keys.menu,
+            keyRegistry = keyRegistry,
+            expanded = showCloseChevron,
+            showActiveDot = simplifiedOutput && !showMenuPills,
+        )
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -114,6 +129,12 @@ internal fun UnifiedKeyboardToolbar(
                 voiceState is KeyboardUiState.Error -> {
                     ToolbarStatusText(voiceState.message, keyboardColors.keyboardKeyOnSurface)
                 }
+                showMenuPills -> ToolbarExpandedMenu(
+                    actions = registeredIdleActions,
+                    keys = keys,
+                    keyRegistry = keyRegistry,
+                    simplifiedOutput = simplifiedOutput,
+                )
                 content == KeyboardToolbarContent.HandwritingError -> {
                     ToolbarStatusText(checkNotNull(handwritingError), MaterialTheme.colorScheme.error)
                 }
@@ -290,10 +311,18 @@ private fun VoiceToolbarVisual(
                 }
             }
             is KeyboardUiState.ModelNotReady,
-            KeyboardUiState.Idle -> MicIcon(
-                modifier = Modifier.size(KeyboardUiDefaults.ToolbarIconSize),
-                color = keyboardColors.keyboardKeyOnSurface,
-            )
+            KeyboardUiState.Idle -> Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(keyboardColors.keyboardKeySurface),
+                contentAlignment = Alignment.Center,
+            ) {
+                MicIcon(
+                    modifier = Modifier.size(20.dp),
+                    color = keyboardColors.keyboardKeyOnSurface,
+                )
+            }
         }
     }
 }
@@ -357,21 +386,182 @@ private fun RecordingToolbarIcon(
 }
 
 @Composable
-private fun ToolbarSettingsVisual(
+private fun ToolbarMenuToggleVisual(
     key: KeyModel,
     keyRegistry: KeyboardKeyRegistry,
+    expanded: Boolean,
+    showActiveDot: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val keyboardColors = BrandTheme.colors
+    val primaryColor = MaterialTheme.colorScheme.primary
     ToolbarIconVisual(
         modifier = modifier,
         key = key,
         keyRegistry = keyRegistry,
-        accessibilityDescription = stringResource(R.string.keyboard_toolbar_settings),
+        accessibilityDescription = stringResource(
+            if (expanded) R.string.keyboard_toolbar_menu_close else R.string.keyboard_toolbar_menu,
+        ),
     ) {
-        SettingsIcon(
-            modifier = Modifier.size(KeyboardUiDefaults.ToolbarSettingsIconSize),
-            color = BrandTheme.colors.keyboardKeyOnSurface,
-        )
+        Box(contentAlignment = Alignment.Center) {
+            if (expanded) {
+                CandidateChevronIcon(
+                    pointsForward = false,
+                    modifier = Modifier.size(20.dp),
+                    color = keyboardColors.keyboardKeyOnSurface,
+                )
+            } else {
+                ToolbarMenuIcon(
+                    modifier = Modifier.size(KeyboardUiDefaults.ToolbarSettingsIconSize),
+                    color = keyboardColors.keyboardKeyOnSurface,
+                )
+                if (showActiveDot) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 4.dp, y = (-3).dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(primaryColor),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarExpandedMenu(
+    actions: List<ToolbarIdleActionSpec>,
+    keys: TextToolbarKeys,
+    keyRegistry: KeyboardKeyRegistry,
+    simplifiedOutput: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .widthIn(max = 264.dp)
+            .fillMaxWidth()
+            .fillMaxHeight(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        actions.forEach { action ->
+            when (action.kind) {
+                ToolbarIdleActionKind.ScriptToggle -> ToolbarScriptTogglePill(
+                    key = keys.toggleScript,
+                    keyRegistry = keyRegistry,
+                    simplifiedOutput = simplifiedOutput,
+                    modifier = Modifier.weight(1f),
+                )
+                ToolbarIdleActionKind.Settings -> ToolbarSettingsPill(
+                    key = keys.settings,
+                    keyRegistry = keyRegistry,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarScriptTogglePill(
+    key: KeyModel,
+    keyRegistry: KeyboardKeyRegistry,
+    simplifiedOutput: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val keyboardColors = BrandTheme.colors
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val activeColor = if (simplifiedOutput) primaryColor else keyboardColors.keyboardKeyOnSurface
+    val mutedColor = keyboardColors.keyboardKeyOnSurface.copy(alpha = if (simplifiedOutput) 0.62f else 0.42f)
+    val accessibilityDescription = stringResource(
+        if (simplifiedOutput) R.string.keyboard_toolbar_script_simplified
+        else R.string.keyboard_toolbar_script_traditional,
+    )
+    KeyVisual(
+        modifier = modifier
+            .height(36.dp)
+            .semantics { contentDescription = accessibilityDescription },
+        key = key,
+        keyRegistry = keyRegistry,
+        accessibilityDescription = accessibilityDescription,
+        backgroundColor = if (simplifiedOutput) keyboardColors.voiceActiveContainer else keyboardColors.keyboardKeySurface,
+        borderColor = if (simplifiedOutput) primaryColor.copy(alpha = 0.45f) else Color.Unspecified,
+        shape = RoundedCornerShape(percent = 50),
+        restingElevation = 0.dp,
+        pressedScale = 0.96f,
+        horizontalInset = 0.dp,
+        verticalInset = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "繁",
+                color = if (!simplifiedOutput) activeColor else mutedColor,
+                fontSize = 15.sp,
+                fontWeight = if (!simplifiedOutput) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+            )
+            Text(
+                text = "/",
+                color = mutedColor,
+                fontSize = 13.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = "简",
+                color = if (simplifiedOutput) activeColor else mutedColor,
+                fontSize = 15.sp,
+                fontWeight = if (simplifiedOutput) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToolbarSettingsPill(
+    key: KeyModel,
+    keyRegistry: KeyboardKeyRegistry,
+    modifier: Modifier = Modifier,
+) {
+    val keyboardColors = BrandTheme.colors
+    val label = stringResource(R.string.keyboard_toolbar_settings)
+    KeyVisual(
+        modifier = modifier
+            .height(36.dp)
+            .semantics { contentDescription = label },
+        key = key,
+        keyRegistry = keyRegistry,
+        accessibilityDescription = label,
+        backgroundColor = keyboardColors.keyboardKeySurface,
+        shape = RoundedCornerShape(percent = 50),
+        restingElevation = 0.dp,
+        pressedScale = 0.96f,
+        horizontalInset = 0.dp,
+        verticalInset = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIcon(
+                modifier = Modifier.size(18.dp),
+                color = keyboardColors.keyboardKeyOnSurface,
+            )
+            Text(
+                text = label,
+                color = keyboardColors.keyboardKeyOnSurface,
+                style = KeyboardStatusTextStyle,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

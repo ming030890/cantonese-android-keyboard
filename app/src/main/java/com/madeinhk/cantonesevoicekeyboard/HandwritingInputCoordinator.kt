@@ -55,6 +55,8 @@ internal class HandwritingInputCoordinator(
     private val scope = coroutineScope ?: CoroutineScope(internalJob!! + Dispatchers.Main.immediate)
     override var onRecognitionApplied: () -> Unit = {}
     override var onCharacterCommitted: () -> Unit = {}
+    var outputTransform: (String) -> String = { it }
+    var contextToTraditional: (String) -> String = { it }
     @Volatile private var recognizer: HandwritingRecognitionEngine? = recognitionEngine
     private var loadingJob: Job? = null
     @Volatile private var debugRecordingId: String? = null
@@ -400,8 +402,8 @@ internal class HandwritingInputCoordinator(
                 }
                 return
             }
-            val leftContext = editor.getTextBeforeCursor(512).orEmpty()
-            val rightContext = editor.getTextAfterCursor(256).orEmpty()
+            val leftContext = contextToTraditional(editor.getTextBeforeCursor(512).orEmpty())
+            val rightContext = contextToTraditional(editor.getTextAfterCursor(256).orEmpty())
             val result = withContext(recognitionDispatcher) {
                 activeRecognizer.setLanguageContext(leftContext, rightContext)
                 // Stroke recognition needs no raster. Build capture images only when opted in,
@@ -452,7 +454,11 @@ internal class HandwritingInputCoordinator(
                         )
                     }
                 }
-                recordingId to predictions
+                val transformedPredictions = predictions
+                    .map { outputTransform(it.text) }
+                    .distinct()
+                    .mapIndexed { idx, text -> HandwritingCandidate(text, idx) }
+                recordingId to transformedPredictions
             }
             if (!isLatest(request) || !isInputViewVisible()) return
             val (recordingId, predictions) = result

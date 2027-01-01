@@ -13,7 +13,18 @@ object KeyboardSettings {
     private const val KEY_AUTOCAPITALIZATION = "auto_capitalization"
     private const val KEY_VOICE_INPUT = "voice_input_enabled"
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+    private const val KEY_SIMPLIFIED_OUTPUT = "simplified_output"
+    private const val KEY_KEYBOARD_THEME = "keyboard_theme"
     const val DEFAULT_VOICE_INPUT = true
+    const val DEFAULT_SIMPLIFIED_OUTPUT = false
+    const val THEME_MATERIAL_YOU = "material_you"
+    const val THEME_TURTLE_DEFAULT = "turtle_default"
+    val DEFAULT_KEYBOARD_THEME: String
+        get() = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            THEME_MATERIAL_YOU
+        } else {
+            THEME_TURTLE_DEFAULT
+        }
 
     fun isOnboardingCompleted(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -66,6 +77,12 @@ object KeyboardSettings {
     private val _autoCapitalizationFlow = MutableStateFlow(DEFAULT_AUTOCAPITALIZATION)
     val autoCapitalizationFlow: StateFlow<Boolean> = _autoCapitalizationFlow.asStateFlow()
 
+    private val _simplifiedOutputFlow = MutableStateFlow(DEFAULT_SIMPLIFIED_OUTPUT)
+    val simplifiedOutputFlow: StateFlow<Boolean> = _simplifiedOutputFlow.asStateFlow()
+
+    private val _keyboardThemeFlow = MutableStateFlow(DEFAULT_KEYBOARD_THEME)
+    val keyboardThemeFlow: StateFlow<String> = _keyboardThemeFlow.asStateFlow()
+
     fun init(context: Context) {
         _voiceInputEnabledFlow.value = isVoiceInputEnabled(context)
         if (_voiceInputEnabledFlow.value) ModelAssetPack.requestDownload(context)
@@ -74,6 +91,33 @@ object KeyboardSettings {
         KeyboardSubtypes.syncEnabled(context, _enabledLayoutsFlow.value)
         _quickVersionFlow.value = getQuickVersion(context)
         _autoCapitalizationFlow.value = isAutoCapitalizationEnabled(context)
+        _simplifiedOutputFlow.value = isSimplifiedOutputEnabled(context)
+        _keyboardThemeFlow.value = getKeyboardTheme(context)
+    }
+
+    fun getKeyboardTheme(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_KEYBOARD_THEME, DEFAULT_KEYBOARD_THEME) ?: DEFAULT_KEYBOARD_THEME
+
+    fun setKeyboardTheme(context: Context, themeId: String) {
+        val safe = if (themeId == THEME_MATERIAL_YOU) THEME_MATERIAL_YOU else THEME_TURTLE_DEFAULT
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_KEYBOARD_THEME, safe)
+            .apply()
+        _keyboardThemeFlow.value = safe
+    }
+
+    fun isSimplifiedOutputEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SIMPLIFIED_OUTPUT, DEFAULT_SIMPLIFIED_OUTPUT)
+
+    fun setSimplifiedOutputEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SIMPLIFIED_OUTPUT, enabled)
+            .apply()
+        _simplifiedOutputFlow.value = enabled
     }
 
     fun isQuickLearningEnabled(context: Context): Boolean =

@@ -59,6 +59,14 @@ internal class QuickInputCoordinator(
     private var displayedRequest: Long? = null
     private var joinedInput: QuickSuggestionInput? = null
     var canRefreshPersonalization: () -> Boolean = { true }
+    var outputTransform: (String) -> String = { it }
+    var contextToTraditional: (String) -> String = { it }
+    private fun transformTexts(texts: List<String>): List<String> =
+        texts.map(outputTransform).distinct()
+    fun invalidateSuggestions() {
+        joinedInput = null
+        refreshCandidates()
+    }
     init {
         if (personalization != null && scope != null) scope.launch {
             personalization.changes.drop(1).collect {
@@ -83,11 +91,13 @@ internal class QuickInputCoordinator(
     }
     fun publishJoined(input: QuickSuggestionInput, result: com.madeinhk.cantonesevoicekeyboard.english.JoinedSuggestions) {
         if (closed || requestId != input.id || composingText != input.code || currentVersion != input.version) return
-        _candidates.value = personalized(input.version, input.code, input.left, result.chinese).mapIndexed { i, text -> QuickCandidate(text, i) }
+        _candidates.value = transformTexts(personalized(input.version, input.code, input.left, result.chinese))
+            .mapIndexed { i, text -> QuickCandidate(text, i) }
         candidatesForCode = input.code
         candidateCodeLength = result.codeLength
         displayedRequest = input.id
-        _joinedCandidates.value = personalized(input.version, input.code, input.left, result.display).mapIndexed { i, text -> QuickCandidate(text, i) }
+        _joinedCandidates.value = transformTexts(personalized(input.version, input.code, input.left, result.display))
+            .mapIndexed { i, text -> QuickCandidate(text, i) }
     }
 
     fun setMethodSpec(spec: TableInputMethodSpec, tableId: Int = spec.defaultTableId) {
@@ -144,7 +154,8 @@ internal class QuickInputCoordinator(
         if (editor.isPersonalizedLearningAllowed()) personalization?.rank(version, code, left, texts) ?: texts else texts
 
     private fun personalized(result: LookupResult, code: String, version: Int): List<QuickCandidate> =
-        personalized(version, code, result.left, result.candidates.map { it.text }).mapIndexed { i, text -> QuickCandidate(text, i) }
+        transformTexts(personalized(version, code, result.left, result.candidates.map { it.text }))
+            .mapIndexed { i, text -> QuickCandidate(text, i) }
 
     fun selectCandidate(text: String) {
         val valid = if (onCandidateRequest != null) canSelectJoined(text)
@@ -203,7 +214,13 @@ internal class QuickInputCoordinator(
     fun refreshPredictions() { if (!hasActiveInput()) refreshCandidates() }
 
     fun getPredictions(left: String, right: String, limit: Int = PREDICTION_LIMIT): List<QuickCandidate> = runCatching {
-        backend()?.predictions(left, right, limit).orEmpty()
+        if (left.isBlank()) return emptyList()
+        val normLeft = contextToTraditional(left)
+        val normRight = contextToTraditional(right)
+        backend()?.predictions(normLeft, normRight, limit).orEmpty()
+            .map { outputTransform(it.text) }
+            .distinct()
+            .mapIndexed { i, text -> QuickCandidate(text, i) }
     }.onFailure { Log.e("QuickInputCoordinator", "Quick prediction failed", it) }.getOrDefault(emptyList())
 
     fun onDelete(): Boolean {
@@ -254,7 +271,20 @@ internal class QuickInputCoordinator(
             candidatesForCode = null
             displayedRequest = null
             if (!closed) {
-                val input = QuickSuggestionInput(id, code, version, before.removeSuffix(code), after)
+                val leftBefore = before.removeSuffix(code)
+                if (code.isEmpty() && leftBefore.isBlank()) {
+                    joinedInput = null
+                    _candidates.value = emptyList()
+                    _joinedCandidates.value = emptyList()
+                    return
+                }
+                val input = QuickSuggestionInput(
+                    id,
+                    code,
+                    version,
+                    contextToTraditional(leftBefore),
+                    contextToTraditional(after),
+                )
                 joinedInput = input
                 request(input)
             }
@@ -295,9 +325,12 @@ internal class QuickInputCoordinator(
     private fun candidateLookup(code: String, version: Int, preview: Boolean = false): () -> LookupResult {
         // InputConnection includes the composing code before the cursor.
         val before = editor.getTextBeforeCursor(code.length + 512).orEmpty()
-        val left = before.removeSuffix(code)
-        val right = editor.getTextAfterCursor(256).orEmpty()
+        val left = contextToTraditional(before.removeSuffix(code))
+        val right = contextToTraditional(editor.getTextAfterCursor(256).orEmpty())
         val lookupCode = code
+        if (lookupCode.isEmpty() && left.isBlank()) {
+            return { LookupResult(emptyList(), 0, left) }
+        }
         return {
             runCatching {
                 backend()?.let {

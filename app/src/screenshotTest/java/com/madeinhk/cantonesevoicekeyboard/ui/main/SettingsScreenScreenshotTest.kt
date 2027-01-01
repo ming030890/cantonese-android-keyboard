@@ -236,3 +236,19 @@ fun PrivacyAndOpenSourceCardsScreenshot() {
         }
     }
 }
+
+@PreviewTest
+@Preview(name = "Theme selector card light", showBackground = true, widthDp = 412, heightDp = 220)
+@Composable
+fun KeyboardThemeCardLightScreenshot() {
+    CantoneseVoiceKeyboardTheme(darkTheme = false) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalSettingsLightTheme provides true) {
+            Box(Modifier.fillMaxSize().background(ScreenBackground).padding(16.dp)) {
+                KeyboardThemeCard(
+                    selectedTheme = KeyboardSettings.THEME_MATERIAL_YOU,
+                    onThemeSelected = {},
+                )
+            }
+        }
+    }
+}

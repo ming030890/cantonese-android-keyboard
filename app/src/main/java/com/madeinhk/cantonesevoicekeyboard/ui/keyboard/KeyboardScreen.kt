@@ -56,6 +56,8 @@ fun KeyboardScreen(
     chinesePunctuation: StateFlow<Boolean?> = MutableStateFlow(null),
     swipeEnabled: StateFlow<Boolean> = MutableStateFlow(true),
     activeTableMethodId: StateFlow<String> = MutableStateFlow(com.madeinhk.cantonesevoicekeyboard.KeyboardSettings.LAYOUT_QUICK),
+    simplifiedOutput: StateFlow<Boolean> = MutableStateFlow(false),
+    onToggleSimplifiedOutput: () -> Unit = {},
     onQuickKey: (String) -> Unit = {},
     onTouchEvidence: (com.madeinhk.cantonesevoicekeyboard.english.EnglishTouchEvidence?) -> Unit = {},
     onSwipeGesture: (centersPx: FloatArray, pointsXyt: FloatArray) -> Unit = { _, _ -> },
@@ -83,6 +85,7 @@ fun KeyboardScreen(
     initialSymbolPanel: Boolean = false,
     initialShowMoreSymbols: Boolean = false,
     initialHandwritingCandidatePage: Int = 0,
+    initialToolbarMenuOpen: Boolean = false,
     debugTouchBounds: Boolean = false,
     keyboardHapticConfig: KeyboardHapticConfig = KeyboardHapticConfig(),
 ) {
@@ -109,6 +112,7 @@ fun KeyboardScreen(
     val chinesePunctuation by chinesePunctuation.collectAsState()
     val swipeAllowed by swipeEnabled.collectAsState()
     val tableMethodId by activeTableMethodId.collectAsState()
+    val simplified by simplifiedOutput.collectAsState()
     KeyboardScreen(
         renderState = KeyboardRenderState(
             voiceEnabled = voiceEnabled,
@@ -133,8 +137,10 @@ fun KeyboardScreen(
             chinesePunctuation = chinesePunctuation,
             swipeEnabled = swipeAllowed,
             activeTableMethodId = tableMethodId,
+            simplifiedOutput = simplified,
         ),
         autofillView = autofillView,
+        onToggleSimplifiedOutput = onToggleSimplifiedOutput,
         onQuickKey = onQuickKey,
         onTouchEvidence = onTouchEvidence,
         onSwipeGesture = onSwipeGesture,
@@ -162,6 +168,7 @@ fun KeyboardScreen(
         initialSymbolPanel = initialSymbolPanel,
         initialShowMoreSymbols = initialShowMoreSymbols,
         initialHandwritingCandidatePage = initialHandwritingCandidatePage,
+        initialToolbarMenuOpen = initialToolbarMenuOpen,
         debugTouchBounds = debugTouchBounds,
         keyboardHapticConfig = keyboardHapticConfig,
     )
@@ -171,6 +178,7 @@ fun KeyboardScreen(
 fun KeyboardScreen(
     renderState: KeyboardRenderState,
     autofillView: View? = null,
+    onToggleSimplifiedOutput: () -> Unit = {},
     onQuickKey: (String) -> Unit = {},
     onTouchEvidence: (com.madeinhk.cantonesevoicekeyboard.english.EnglishTouchEvidence?) -> Unit = {},
     onSwipeGesture: (centersPx: FloatArray, pointsXyt: FloatArray) -> Unit = { _, _ -> },
@@ -198,6 +206,7 @@ fun KeyboardScreen(
     initialSymbolPanel: Boolean = false,
     initialShowMoreSymbols: Boolean = false,
     initialHandwritingCandidatePage: Int = 0,
+    initialToolbarMenuOpen: Boolean = false,
     debugTouchBounds: Boolean = false,
     keyboardHapticConfig: KeyboardHapticConfig = KeyboardHapticConfig(),
 ) {
@@ -244,6 +253,9 @@ fun KeyboardScreen(
     }
     var candidatePage by remember(activeCandidateList, initialHandwritingCandidatePage) {
         mutableIntStateOf(initialHandwritingCandidatePage)
+    }
+    var toolbarMenuOpen by remember(renderState.keyboardSession, initialToolbarMenuOpen) {
+        mutableStateOf(initialToolbarMenuOpen)
     }
 
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -326,6 +338,7 @@ fun KeyboardScreen(
             keyRegistry = keyRegistry,
             isEnabled = { swipeActiveAllowed },
             onSwipeCompleted = { centersPx, pointsXyt ->
+                toolbarMenuOpen = false
                 if (localShiftState == ShiftState.Shifted) {
                     localShiftState = ShiftState.Off
                 }
@@ -348,6 +361,7 @@ fun KeyboardScreen(
     SideEffect {
         inputReceiver.onTouchEvidence = onTouchEvidence
         inputReceiver.onCommitText = { text ->
+            toolbarMenuOpen = false
             dispatchKeyboardText(
                 activePanel.toInputMode(),
                 text,
@@ -356,13 +370,38 @@ fun KeyboardScreen(
                 activeTableSpec::acceptsKey,
             )
         }
-        inputReceiver.onDelete = onDeleteSurroundingText
-        inputReceiver.onSendSpace = onSendSpace
-        inputReceiver.onSendEnter = onSendEnter
-        inputReceiver.onToggleRecording = onToggleRecording
-        inputReceiver.onOpenSettings = onOpenSettings
-        inputReceiver.onPasteClipboard = onPasteClipboard
-        inputReceiver.onCandidateTapped = onHandwritingCandidateSelected
+        inputReceiver.onDelete = {
+            toolbarMenuOpen = false
+            onDeleteSurroundingText()
+        }
+        inputReceiver.onSendSpace = {
+            toolbarMenuOpen = false
+            onSendSpace()
+        }
+        inputReceiver.onSendEnter = {
+            toolbarMenuOpen = false
+            onSendEnter()
+        }
+        inputReceiver.onToggleRecording = {
+            toolbarMenuOpen = false
+            onToggleRecording()
+        }
+        inputReceiver.onOpenSettings = {
+            toolbarMenuOpen = false
+            onOpenSettings()
+        }
+        inputReceiver.onToggleToolbarMenu = {
+            toolbarMenuOpen = !toolbarMenuOpen
+        }
+        inputReceiver.onToggleSimplifiedOutput = onToggleSimplifiedOutput
+        inputReceiver.onPasteClipboard = {
+            toolbarMenuOpen = false
+            onPasteClipboard()
+        }
+        inputReceiver.onCandidateTapped = { candidate ->
+            toolbarMenuOpen = false
+            onHandwritingCandidateSelected(candidate)
+        }
         inputReceiver.onInterruptVoice = onInterruptVoice
         inputReceiver.onCandidatePrevious = {
             candidatePage = (candidatePage - 1).coerceAtLeast(0)
@@ -370,7 +409,7 @@ fun KeyboardScreen(
         inputReceiver.onCandidateNext = {
             candidatePage++
         }
-        inputReceiver.onOpenEmoji = { swipeDetector.onCancel(); emojiSearch = emojiSearch.close(); searchSymbols = false; onVisiblePanelChanged(null); activePanel = KeyboardPanel.Emoji }
+        inputReceiver.onOpenEmoji = { toolbarMenuOpen = false; swipeDetector.onCancel(); emojiSearch = emojiSearch.close(); searchSymbols = false; onVisiblePanelChanged(null); activePanel = KeyboardPanel.Emoji }
         inputReceiver.onToggleUppercase = {
             localShiftState = when (localShiftState) {
                 ShiftState.Off -> ShiftState.Shifted
@@ -381,6 +420,7 @@ fun KeyboardScreen(
         }
         inputReceiver.onToggleMoreSymbols = { showMoreSymbols = !showMoreSymbols }
         inputReceiver.onModeSwitch = modeSwitch@{ target ->
+            toolbarMenuOpen = false
             swipeDetector.onCancel()
             if (emojiSearchActive && target in listOf("number.english", "alpha")) {
                 searchSymbols = target == "number.english"
@@ -544,6 +584,8 @@ fun KeyboardScreen(
                         }
                         candidatePage = page
                     },
+                    toolbarMenuOpen = toolbarMenuOpen,
+                    simplifiedOutput = renderState.simplifiedOutput,
                 )
             }
 
@@ -643,7 +685,10 @@ fun KeyboardScreen(
                             .fillMaxWidth()
                             .weight(1f),
                         sessionKey = handwritingSessionId,
-                        onStrokeStarted = onHandwritingStrokeStarted,
+                        onStrokeStarted = { startsNew ->
+                            toolbarMenuOpen = false
+                            onHandwritingStrokeStarted(startsNew)
+                        },
                         onBoundsChanged = { bounds ->
                             handwritingBoundsInSurface = bounds.translate(
                                 -keyboardSurfaceOriginInRoot.x,

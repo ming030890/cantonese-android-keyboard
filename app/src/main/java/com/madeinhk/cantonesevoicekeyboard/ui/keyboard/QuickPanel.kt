@@ -515,6 +515,7 @@ fun QuickBottomRow(
             keyRegistry = keyRegistry,
             modifier = Modifier.weight(1.3f),
             backgroundColor = keyboardColors.keyboardModifierKeySurface,
+            shape = CircleShape,
         ) {
             ModeKeyLabel(modeSwitchLabel)
         }
@@ -533,7 +534,7 @@ fun QuickBottomRow(
             modifier = Modifier.weight(0.9f),
             backgroundColor = keyboardColors.keyboardModifierKeySurface,
         ) {
-            Text(
+            BottomPunctuationLabel(
                 text = commaValue,
                 color = keyboardColors.keyboardKeyOnSurface,
                 style = punctuationStyle,
@@ -550,7 +551,7 @@ fun QuickBottomRow(
             modifier = Modifier.weight(0.9f),
         ) {
             SmileIcon(
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier.size(22.dp),
                 color = keyboardColors.keyboardKeyOnSurface,
             )
         }
@@ -581,7 +582,7 @@ fun QuickBottomRow(
             modifier = Modifier.weight(0.9f),
             backgroundColor = keyboardColors.keyboardModifierKeySurface,
         ) {
-            Text(
+            BottomPunctuationLabel(
                 text = periodValue,
                 color = keyboardColors.keyboardKeyOnSurface,
                 style = punctuationStyle,

@@ -15,6 +15,8 @@ internal class KeyboardScreenInputReceiver : KeyboardInputReceiver {
     var onSendEnter: () -> Unit = {}
     var onToggleRecording: () -> Unit = {}
     var onOpenSettings: () -> Unit = {}
+    var onToggleToolbarMenu: () -> Unit = {}
+    var onToggleSimplifiedOutput: () -> Unit = {}
     var onPasteClipboard: () -> Unit = {}
     var onCandidateTapped: (String) -> Unit = {}
     var onCandidatePrevious: () -> Unit = {}
@@ -42,6 +44,8 @@ internal class KeyboardScreenInputReceiver : KeyboardInputReceiver {
             KeyboardKeyKind.SymbolMore -> onToggleMoreSymbols()
             KeyboardKeyKind.Emoji -> onOpenEmoji()
             KeyboardKeyKind.Settings -> onOpenSettings()
+            KeyboardKeyKind.ToolbarMenu -> onToggleToolbarMenu()
+            KeyboardKeyKind.ToggleScript -> onToggleSimplifiedOutput()
             KeyboardKeyKind.Candidate -> data.text?.let(onCandidateTapped)
             KeyboardKeyKind.CandidatePrevious -> onCandidatePrevious()
             KeyboardKeyKind.CandidateNext -> onCandidateNext()

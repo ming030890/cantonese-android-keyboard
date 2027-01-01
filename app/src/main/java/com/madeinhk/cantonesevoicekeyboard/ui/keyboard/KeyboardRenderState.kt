@@ -27,6 +27,7 @@ data class KeyboardRenderState(
     val shiftState: com.madeinhk.cantonesevoicekeyboard.ShiftState = com.madeinhk.cantonesevoicekeyboard.ShiftState.Off,
     val swipeEnabled: Boolean = true,
     val activeTableMethodId: String = com.madeinhk.cantonesevoicekeyboard.KeyboardSettings.LAYOUT_QUICK,
+    val simplifiedOutput: Boolean = false,
 ) {
     internal fun toolbar(mode: KeyboardInputMode = inputMode, hasAutofill: Boolean = false): KeyboardToolbarContent =
         keyboardToolbarContent(
@@ -47,7 +48,7 @@ data class KeyboardRenderState(
         )
 }
 
-internal enum class KeyboardToolbarContent { VoiceStatus, HandwritingError, Autofill, Clipboard, Candidates, Recognizing, Empty }
+internal enum class KeyboardToolbarContent { VoiceStatus, Menu, HandwritingError, Autofill, Clipboard, Candidates, Recognizing, Empty }
 
 /** The same precedence is used for rendering and scenario assertions. */
 internal fun keyboardToolbarContent(
@@ -56,12 +57,14 @@ internal fun keyboardToolbarContent(
     hasCandidates: Boolean,
     handwritingError: String?,
     handwritingBusy: Boolean,
-): KeyboardToolbarContent = when {
-    voice != KeyboardUiState.Idle -> KeyboardToolbarContent.VoiceStatus
-    handwritingError != null -> KeyboardToolbarContent.HandwritingError
-    secondaryAction == ToolbarSecondaryAction.Autofill -> KeyboardToolbarContent.Autofill
-    secondaryAction == ToolbarSecondaryAction.Clipboard -> KeyboardToolbarContent.Clipboard
-    hasCandidates -> KeyboardToolbarContent.Candidates
-    handwritingBusy -> KeyboardToolbarContent.Recognizing
-    else -> KeyboardToolbarContent.Empty
-}
+    toolbarMenuOpen: Boolean = false,
+): KeyboardToolbarContent = DefaultToolbarSurfaceEngine.resolve(
+    ToolbarContext(
+        voice = voice,
+        toolbarMenuOpen = toolbarMenuOpen,
+        secondaryAction = secondaryAction,
+        hasCandidates = hasCandidates,
+        handwritingError = handwritingError,
+        handwritingBusy = handwritingBusy,
+    ),
+)

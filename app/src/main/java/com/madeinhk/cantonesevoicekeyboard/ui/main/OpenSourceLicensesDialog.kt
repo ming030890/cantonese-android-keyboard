@@ -62,6 +62,10 @@ internal val OPEN_SOURCE_NOTICE_SECTIONS = listOf(
         assetPath = "licenses/SCOWL.txt",
     ),
     OpenSourceNoticeSection(
+        title = "AnotherOpenCC (ming030890/anotheropencc — Traditional/Simplified Chinese Conversion)",
+        assetPath = "licenses/anotheropencc.txt",
+    ),
+    OpenSourceNoticeSection(
         title = "LibreOffice British English Dictionary — Derivation Notice",
         assetPath = "licenses/english_dictionary/DERIVATION.txt",
     ),

@@ -427,3 +427,32 @@ fun SettingsIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
         drawCircle(color, size.width * 0.13f, center, style = Stroke(strokePx))
     }
 }
+
+@Composable
+fun ToolbarMenuIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val tileW = w * 0.36f
+        val tileH = h * 0.36f
+        val gapX = w * 0.14f
+        val gapY = h * 0.14f
+        val startX = (w - tileW * 2f - gapX) / 2f
+        val startY = (h - tileH * 2f - gapY) / 2f
+        val radius = CornerRadius(w * 0.10f, w * 0.10f)
+        repeat(2) { row ->
+            repeat(2) { col ->
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(
+                        startX + col * (tileW + gapX),
+                        startY + row * (tileH + gapY),
+                    ),
+                    size = Size(tileW, tileH),
+                    cornerRadius = radius,
+                    style = Fill,
+                )
+            }
+        }
+    }
+}

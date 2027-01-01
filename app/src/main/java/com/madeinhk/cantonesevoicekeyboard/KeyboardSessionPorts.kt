@@ -88,6 +88,8 @@ internal data class KeyboardSessionSettings(
     val quickVersion: () -> Int,
     val autocorrectEnabled: (String) -> Boolean = { true },
     val autoCapitalizationEnabled: () -> Boolean = { true },
+    val simplifiedOutputEnabled: () -> Boolean = { false },
+    val setSimplifiedOutputEnabled: (Boolean) -> Unit = {},
 )
 
 internal data class KeyboardSessionDependencies(
@@ -97,4 +99,5 @@ internal data class KeyboardSessionDependencies(
     val suggestions: SuggestionSession,
     val english: com.madeinhk.cantonesevoicekeyboard.english.EnglishInputCoordinator? = null,
     val specialFields: SpecialFieldStore = InMemorySpecialFieldStore(),
+    val scriptConverter: com.madeinhk.cantonesevoicekeyboard.opencc.ChineseScriptConverter? = null,
 )

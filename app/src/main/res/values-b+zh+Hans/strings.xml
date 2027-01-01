@@ -98,6 +98,10 @@
     <string name="keyboard_key_space">空格</string>
     <string name="keyboard_handwriting_confirm_candidate">选用 %1$s</string>
     <string name="keyboard_toolbar_settings">设置</string>
+    <string name="keyboard_toolbar_menu">键盘菜单</string>
+    <string name="keyboard_toolbar_menu_close">关闭菜单</string>
+    <string name="keyboard_toolbar_script_traditional">繁体中文输出</string>
+    <string name="keyboard_toolbar_script_simplified">简体中文输出</string>
     <string name="keyboard_toolbar_voice">语音输入</string>
     <string name="keyboard_toolbar_clipboard_preview">粘贴 %1$s</string>
     <string name="keyboard_toolbar_paste">粘贴</string>
@@ -133,6 +137,10 @@
     <string name="settings_quick_version_3">三代</string>
     <string name="settings_quick_version_5">五代</string>
     <string name="settings_preferences_header">通用</string>
+    <string name="settings_theme_title">主题</string>
+    <string name="settings_theme_desc">使用 Material You 跟随壁纸配色，或选用经典乌龟配色。</string>
+    <string name="settings_theme_material_you">Material You</string>
+    <string name="settings_theme_turtle">经典乌龟</string>
     <string name="settings_haptic_title">按键振动</string>
     <string name="settings_haptic_desc">按键时振动。</string>
     <string name="settings_autocap_title">句首自动大写</string>

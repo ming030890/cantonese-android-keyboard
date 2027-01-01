@@ -165,6 +165,10 @@
     <string name="keyboard_key_space">Space</string>
     <string name="keyboard_handwriting_confirm_candidate">Choose %1$s</string>
     <string name="keyboard_toolbar_settings">Settings</string>
+    <string name="keyboard_toolbar_menu">Keyboard menu</string>
+    <string name="keyboard_toolbar_menu_close">Close menu</string>
+    <string name="keyboard_toolbar_script_traditional">Traditional Chinese output</string>
+    <string name="keyboard_toolbar_script_simplified">Simplified Chinese output</string>
     <string name="keyboard_toolbar_voice">Voice typing</string>
     <string name="keyboard_toolbar_clipboard_preview">Paste %1$s</string>
     <string name="keyboard_toolbar_paste">Paste</string>
@@ -200,6 +204,10 @@
     <string name="settings_quick_version_3">Quick 3</string>
     <string name="settings_quick_version_5">Quick 5</string>
     <string name="settings_preferences_header">General</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_desc">Match your wallpaper colors with Material You, or use the classic Turtle palette.</string>
+    <string name="settings_theme_material_you">Material You</string>
+    <string name="settings_theme_turtle">Turtle</string>
     <string name="settings_haptic_title">Key vibration</string>
     <string name="settings_haptic_desc">Vibrate when you tap a key.</string>
     <string name="settings_autocap_title">Capitalize sentences</string>

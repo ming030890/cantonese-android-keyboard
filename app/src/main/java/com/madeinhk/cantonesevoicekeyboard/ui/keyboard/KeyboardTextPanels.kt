@@ -570,6 +570,7 @@ internal fun AlphaNumBottomRow(
             keyRegistry = keyRegistry,
             modifier = Modifier.weight(1.3f),
             backgroundColor = keyboardColors.keyboardModifierKeySurface,
+            shape = CircleShape,
         ) {
             ModeKeyLabel(modeSwitchLabel)
         }
@@ -587,7 +588,7 @@ internal fun AlphaNumBottomRow(
             modifier = Modifier.weight(0.9f),
             backgroundColor = keyboardColors.keyboardModifierKeySurface,
         ) {
-            Text(
+            BottomPunctuationLabel(
                 text = commaValue,
                 color = keyboardColors.keyboardKeyOnSurface,
                 style = keyboardTypography.keyboardUtilityKey,
@@ -603,7 +604,7 @@ internal fun AlphaNumBottomRow(
             modifier = Modifier.weight(0.9f),
         ) {
             SmileIcon(
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier.size(22.dp),
                 color = keyboardColors.keyboardKeyOnSurface,
             )
         }
@@ -632,7 +633,7 @@ internal fun AlphaNumBottomRow(
             modifier = Modifier.weight(0.9f),
             backgroundColor = keyboardColors.keyboardModifierKeySurface,
         ) {
-            Text(
+            BottomPunctuationLabel(
                 text = periodValue,
                 color = keyboardColors.keyboardKeyOnSurface,
                 style = keyboardTypography.keyboardUtilityKey,
@@ -730,6 +731,30 @@ private fun CharacterKeyPopup(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+@Composable
+internal fun BottomPunctuationLabel(
+    text: String,
+    color: Color,
+    style: androidx.compose.ui.text.TextStyle,
+) {
+    val opticalModifier = when (text) {
+        "，" -> Modifier.offset(x = 3.dp, y = (-4).dp)
+        "。" -> Modifier.offset(x = 0.dp, y = (-5).dp)
+        else -> Modifier
+    }
+    Text(
+        text = text,
+        color = color,
+        style = style.copy(
+            fontFeatureSettings = "palt",
+            textAlign = TextAlign.Center,
+        ),
+        modifier = opticalModifier,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 @Composable

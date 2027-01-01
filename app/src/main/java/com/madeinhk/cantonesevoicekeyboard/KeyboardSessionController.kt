@@ -36,6 +36,8 @@ internal class KeyboardSessionController(
             enabledLayouts = { KeyboardSettings.getEnabledLayouts(service) },
             quickVersion = { KeyboardSettings.getQuickVersion(service) },
             autoCapitalizationEnabled = { KeyboardSettings.isAutoCapitalizationEnabled(service) },
+            simplifiedOutputEnabled = { KeyboardSettings.isSimplifiedOutputEnabled(service) },
+            setSimplifiedOutputEnabled = { KeyboardSettings.setSimplifiedOutputEnabled(service, it) },
         ),
         context = service,
         createDependencies = { editor, currentSession, isVisible ->
@@ -64,7 +66,8 @@ internal class KeyboardSessionController(
                 unifiedEngine = NativeSharedSuggestions(quick::englishContextHandle),
                 memory = autocorrectMemory)
             val specialFields = SharedPreferencesSpecialFieldStore(service)
-            KeyboardSessionDependencies(voice, quick, handwriting, suggestions, english, specialFields)
+            val scriptConverter = com.madeinhk.cantonesevoicekeyboard.opencc.NativeOpenCc(service)
+            KeyboardSessionDependencies(voice, quick, handwriting, suggestions, english, specialFields, scriptConverter)
         },
     )
 
@@ -77,7 +80,38 @@ internal class KeyboardSessionController(
     private val suggestions = dependencies.suggestions
     private val english = dependencies.english
     private val specialFields = dependencies.specialFields
+    private val scriptConverter = dependencies.scriptConverter
+    private val _simplifiedOutput = MutableStateFlow(settings.simplifiedOutputEnabled())
+    val simplifiedOutput = _simplifiedOutput.asStateFlow()
+
+    private fun convertOutput(text: String): String {
+        if (!_simplifiedOutput.value || text.isEmpty() || text.all { it.code <= 0x7F }) return text
+        return scriptConverter?.toSimplified(text) ?: text
+    }
+
+    private fun convertContextToTraditional(text: String): String {
+        if (!_simplifiedOutput.value || text.isEmpty() || text.all { it.code <= 0x7F }) return text
+        return scriptConverter?.toTraditional(text) ?: text
+    }
+
+    fun toggleSimplifiedOutput() {
+        val next = !_simplifiedOutput.value
+        _simplifiedOutput.value = next
+        settings.setSimplifiedOutputEnabled(next)
+        quick.invalidateSuggestions()
+        if (_keyboardInputMode.value == KeyboardInputMode.Handwriting) {
+            handwriting.refreshPredictions()
+        }
+    }
+
     init {
+        quick.outputTransform = ::convertOutput
+        quick.contextToTraditional = ::convertContextToTraditional
+        (handwriting as? HandwritingInputCoordinator)?.let {
+            it.outputTransform = ::convertOutput
+            it.contextToTraditional = ::convertContextToTraditional
+        }
+        (voice as? VoiceInputCoordinator)?.outputTransform = ::convertOutput
         handwriting.onRecognitionApplied = { _handwritingSession.value++ }
         quick.canRefreshPersonalization = {
             _keyboardInputMode.value == KeyboardInputMode.Quick &&
@@ -247,6 +281,7 @@ internal class KeyboardSessionController(
         chinesePunctuation = chinesePunctuation.value,
         swipeEnabled = _swipeEnabled.value,
         activeTableMethodId = _activeTableMethodId.value,
+        simplifiedOutput = _simplifiedOutput.value,
         handwritingBusy = handwritingRecognizing.value,
         handwritingError = handwritingError.value,
         handwritingSession = handwritingSession.value,
@@ -352,6 +387,7 @@ internal class KeyboardSessionController(
     fun onStartInputView(info: EditorInfo?) {
         currentEditorInfo = info
         manualShift = false
+        _simplifiedOutput.value = settings.simplifiedOutputEnabled()
         _keyboardSession.value++
         if (quick.activeMethodSpec().id == KeyboardSettings.LAYOUT_QUICK) {
             quick.setVersion(settings.quickVersion())
@@ -543,6 +579,7 @@ internal class KeyboardSessionController(
         handwriting.destroy()
         quick.close()
         english?.close()
+        scriptConverter?.close()
     }
 
     fun createInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest =

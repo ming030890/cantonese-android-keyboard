@@ -192,7 +192,7 @@ class UnifiedSuggestionScenarioTest {
 
     @Test fun contextChangesReplacePendingNextWordRequests() = runTest {
         val engine = Engine(); val worker = Worker()
-        KeyboardScenario(clipboardText = null,
+        KeyboardScenario(initialText = "initial ", clipboardText = null,
             scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
             englishDispatcher = worker, unifiedEngine = engine).use { s ->
             s.start(); runCurrent()
@@ -308,7 +308,7 @@ class UnifiedSuggestionScenarioTest {
 
     @Test fun layoutRoundTripRestartsCancelledIdleLookupEvenWithUnchangedContext() = runTest {
         val engine = Engine(); val worker = Worker()
-        KeyboardScenario(clipboardText = null,
+        KeyboardScenario(initialText = "initial ", clipboardText = null,
             scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
             englishDispatcher = worker, unifiedEngine = engine).use { s ->
             s.start(); runCurrent()

@@ -75,6 +75,9 @@ fun SettingsScreen(
     var quickLearning by remember {
         mutableStateOf(KeyboardSettings.isQuickLearningEnabled(context))
     }
+    var keyboardTheme by remember {
+        mutableStateOf(KeyboardSettings.getKeyboardTheme(context))
+    }
     var storeDebugAudio by remember {
         mutableStateOf(DebugAudioSettings.isStoreDebugAudioEnabled(context))
     }
@@ -180,6 +183,11 @@ fun SettingsScreen(
             KeyboardSettings.setAutoCapitalizationEnabled(context, enabled)
             autoCapitalization = enabled
         },
+        keyboardTheme = keyboardTheme,
+        onKeyboardThemeChange = { themeId ->
+            KeyboardSettings.setKeyboardTheme(context, themeId)
+            keyboardTheme = themeId
+        },
         voiceOptions = { VoiceInputSettings() },
         onBack = onBack,
         onPrivacyNotice = { showPrivacyNotice = true },
@@ -250,6 +258,8 @@ fun SettingsScreenContent(
     onHapticFeedbackChange: (Boolean) -> Unit = {},
     autoCapitalization: Boolean = true,
     onAutoCapitalizationChange: (Boolean) -> Unit = {},
+    keyboardTheme: String = KeyboardSettings.DEFAULT_KEYBOARD_THEME,
+    onKeyboardThemeChange: (String) -> Unit = {},
     quickLearning: Boolean = true,
     onQuickLearningChange: (Boolean) -> Unit = {},
     onClearQuickHistory: () -> Unit = {},
@@ -357,6 +367,12 @@ fun SettingsScreenContent(
                 Spacer(modifier = Modifier.height(24.dp))
                 SectionHeader(text = stringResource(R.string.settings_preferences_header))
                 Spacer(modifier = Modifier.height(8.dp))
+
+                KeyboardThemeCard(
+                    selectedTheme = keyboardTheme,
+                    onThemeSelected = onKeyboardThemeChange,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
 
                 val hasBilingualOrEnglish = enabledLayouts.contains(KeyboardSettings.LAYOUT_ENGLISH) ||
                     com.madeinhk.cantonesevoicekeyboard.ime.InputMethodRegistry
@@ -587,6 +603,97 @@ private fun SettingsBackButton(onBack: () -> Unit) {
                 end = Offset(w * 0.5f, midY + h * 0.35f),
                 strokeWidth = stroke,
                 cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
+internal fun KeyboardThemeCard(
+    selectedTheme: String,
+    onThemeSelected: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        border = BorderStroke(1.dp, CardBorderColor),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+            Text(
+                text = stringResource(R.string.settings_theme_title),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = PrimaryTextColor,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.settings_theme_desc),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = SecondaryTextColor,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ThemeChoiceChip(
+                    label = stringResource(R.string.settings_theme_material_you),
+                    selected = selectedTheme == KeyboardSettings.THEME_MATERIAL_YOU,
+                    swatchColor = MaterialTheme.colorScheme.primary,
+                    onClick = { onThemeSelected(KeyboardSettings.THEME_MATERIAL_YOU) },
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeChoiceChip(
+                    label = stringResource(R.string.settings_theme_turtle),
+                    selected = selectedTheme != KeyboardSettings.THEME_MATERIAL_YOU,
+                    swatchColor = MintAccentColor,
+                    onClick = { onThemeSelected(KeyboardSettings.THEME_TURTLE_DEFAULT) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeChoiceChip(
+    label: String,
+    selected: Boolean,
+    swatchColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .height(42.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) MintAccentColor.copy(alpha = 0.14f) else MiniKeySurface,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MintAccentColor else CardBorderColor,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(swatchColor),
+            )
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) MintAccentColor else PrimaryTextColor,
+                maxLines = 1,
             )
         }
     }

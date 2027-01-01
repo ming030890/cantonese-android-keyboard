@@ -98,6 +98,10 @@
     <string name="keyboard_key_space">空格</string>
     <string name="keyboard_handwriting_confirm_candidate">選用 %1$s</string>
     <string name="keyboard_toolbar_settings">設定</string>
+    <string name="keyboard_toolbar_menu">鍵盤選單</string>
+    <string name="keyboard_toolbar_menu_close">關閉選單</string>
+    <string name="keyboard_toolbar_script_traditional">繁體中文輸出</string>
+    <string name="keyboard_toolbar_script_simplified">簡體中文輸出</string>
     <string name="keyboard_toolbar_voice">語音輸入</string>
     <string name="keyboard_toolbar_clipboard_preview">貼上 %1$s</string>
     <string name="keyboard_toolbar_paste">貼上</string>
@@ -133,6 +137,10 @@
     <string name="settings_quick_version_3">三代</string>
     <string name="settings_quick_version_5">五代</string>
     <string name="settings_preferences_header">一般</string>
+    <string name="settings_theme_title">主題</string>
+    <string name="settings_theme_desc">使用 Material You 跟隨桌布配色，或選用經典烏龜配色。</string>
+    <string name="settings_theme_material_you">Material You</string>
+    <string name="settings_theme_turtle">經典烏龜</string>
     <string name="settings_haptic_title">按鍵震動</string>
     <string name="settings_haptic_desc">按鍵時發出震動。</string>
     <string name="settings_autocap_title">句首自動大寫</string>
