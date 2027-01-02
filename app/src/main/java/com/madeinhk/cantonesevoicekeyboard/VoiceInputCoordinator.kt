@@ -612,6 +612,7 @@ internal class VoiceInputCoordinator(
                 activeEngine.preloadEncoder()
                 trace.mark("encoder_preload_return")
 
+                var lastHypothesis = ""
                 val listener = object : QAsrEngine.VadListener {
                     override fun onTranscriptDelta(textDelta: String) {
                         if (session.discarded) return
@@ -620,6 +621,7 @@ internal class VoiceInputCoordinator(
                     }
 
                     override fun onHypothesisChanged(text: String) {
+                        if (text.isNotEmpty()) lastHypothesis = text
                         if (session.discarded) return
                         val callbackAt = VoiceClock.nanoTime()
                         trace.mark("hypothesis_callback", "chars" to text.length)
@@ -696,10 +698,12 @@ internal class VoiceInputCoordinator(
                 trace.mark("native_stop_return")
 
                 if (debugStore != null) {
-                    if (!discard) {
-                        runCatching { debugStore.finish(debugTranscript.toString()) }
+                    val lanEnabled = context?.let { DebugAudioSettings.isCollectAudioToLanEnabled(it) } == true
+                    val finalDebugText = debugTranscript.toString().ifEmpty { lastHypothesis }
+                    if (!discard || lanEnabled) {
+                        runCatching { debugStore.finish(finalDebugText) }
                         context?.let { ctx ->
-                            if (DebugAudioSettings.isCollectAudioToLanEnabled(ctx)) {
+                            if (lanEnabled) {
                                 scope.launch(Dispatchers.IO) {
                                     DebugAudioLanUploader.uploadAndFlush(ctx)
                                 }
